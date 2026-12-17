@@ -1,53 +1,63 @@
-import { NextResponse } from 'next/server';
-import { desc, eq, and } from 'drizzle-orm';
-import { db } from '@/lib/db';
-import { articles } from '@/lib/db/schema';
+import { getEssays } from '@/lib/essays';
 
-export const revalidate = 3600;
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://libertarianforum.org').replace(/\/$/, '');
 
-function esc(s: string) {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+function escapeXml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
 }
 
 export async function GET() {
-  const base = (process.env.NEXT_PUBLIC_SITE_URL || 'https://libertarianforum.org').replace(/\/$/, '');
+  const [esEssays, enEssays] = await Promise.all([getEssays('es'), getEssays('en')]);
 
-  const rows = await db
-    .select()
-    .from(articles)
-    .where(and(eq(articles.locale, 'es'), eq(articles.published, true)))
-    .orderBy(desc(articles.createdAt))
-    .limit(30);
+  const combined = [
+    ...esEssays.map((item) => ({
+      ...item,
+      locale: 'es' as const,
+      url: `${siteUrl}/es/ensayos/${item.slug}`,
+    })),
+    ...enEssays.map((item) => ({
+      ...item,
+      locale: 'en' as const,
+      url: `${siteUrl}/en/essays/${item.slug}`,
+    })),
+  ].sort((a, b) => (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0));
 
-  const items = rows
-    .map(
-      (r) => `
-  <item>
-    <title><![CDATA[${r.title}]]></title>
-    <link>${base}/es/ensayos/${r.slug}</link>
-    <guid isPermaLink="true">${base}/es/ensayos/${r.slug}</guid>
-    <description><![CDATA[${r.description}]]></description>
-    <pubDate>${r.createdAt.toUTCString()}</pubDate>
-    <category>${esc(r.category)}</category>
-    <author>${esc(r.author)}</author>
-  </item>`,
-    )
-    .join('');
+  const itemsXml = combined
+    .map((item) => {
+      const pubDate = (item.publishedAt ?? new Date()).toUTCString();
+      return `    <item>
+      <title>${escapeXml(item.title)}</title>
+      <link>${escapeXml(item.url)}</link>
+      <guid isPermaLink="true">${escapeXml(item.url)}</guid>
+      <description>${escapeXml(item.description)}</description>
+      <author>${escapeXml(item.author)}</author>
+      <category>${escapeXml(item.category)}</category>
+      <pubDate>${pubDate}</pubDate>
+    </item>`;
+    })
+    .join('\n');
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>Libertarian Forum — Ensayos</title>
-    <link>${base}</link>
-    <description>Ensayos y artículos de opinión sobre libertad, economía y filosofía política.</description>
-    <language>es-AR</language>
-    <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
-    <atom:link href="${base}/rss.xml" rel="self" type="application/rss+xml"/>
-${items}
+    <title>Libertarian Forum — Ensayos y Opinión</title>
+    <link>${escapeXml(siteUrl)}</link>
+    <description>Plataforma digital libertaria de investigación, análisis y opinión</description>
+    <language>es</language>
+    <atom:link href="${escapeXml(`${siteUrl}/rss.xml`)}" rel="self" type="application/rss+xml" />
+${itemsXml}
   </channel>
 </rss>`;
 
-  return new NextResponse(xml, {
-    headers: { 'Content-Type': 'application/rss+xml; charset=utf-8' },
+  return new Response(xml, {
+    headers: {
+      'Content-Type': 'application/rss+xml; charset=utf-8',
+      'Cache-Control': 'public, s-maxage=600, stale-while-revalidate=1200',
+    },
   });
 }

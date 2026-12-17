@@ -1,36 +1,22 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Libertarian Forum — Headless WordPress + Next.js
 
-## Getting Started
+Frontend en **Next.js 16 (App Router)** bilingüe (`es` / `en` con `next-intl`) conectado a **WordPress Headless** mediante **WPGraphQL**, **Polylang**, **WP REST API** y el plugin propio [`wordpress/lf-headless`](./wordpress/lf-headless).
 
-First, run the development server:
+## Desarrollo local
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+1. Copia `.env.local.example` a `.env.local` y completa tus credenciales.
+2. En **LocalWP**, inicia el sitio `libertarian-cms` (`http://libertarian-cms.local`) y vincula el plugin con:
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File scripts/link-localwp.ps1
+   ```
+3. Ejecuta el servidor de Next.js:
+   ```bash
+   pnpm dev
+   ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Comandos principales
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `pnpm dev`: servidor de desarrollo en `http://localhost:3000`.
+- `pnpm build` / `pnpm start`: compilación y ejecución en producción.
+- `pnpm lint`: verificación con ESLint.
+- `pnpm migrate:wp`: migración idempotente inicial desde `messages/*.json` hacia WordPress.

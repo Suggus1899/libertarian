@@ -1,19 +1,28 @@
-import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { setRequestLocale } from 'next-intl/server';
 import { Metadata } from 'next';
 import { PageHero } from '@/components/PageHero';
 import { SubscribeForm } from '@/components/SubscribeForm';
 import { buildAlternates } from '@/lib/seo';
+import { getWpPageData } from '@/lib/wp-pages';
 
 type Props = {
   params: Promise<{ locale: string }>;
 };
 
+async function loadSubscribePageData(locale: string) {
+  const safeLocale = locale === 'en' ? 'en' : 'es';
+  const msgs = (await import(`../../../messages/${safeLocale}.json`)).default as {
+    subscribePage: { pageTitle: string; eyebrow: string; h1: string; intro: string };
+  };
+  return getWpPageData(safeLocale, 'suscribirse', { subscribePage: msgs.subscribePage });
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
-  const t = await getTranslations({ locale });
+  const data = await loadSubscribePageData(locale);
   return {
-    title: t('subscribePage.pageTitle'),
-    description: t('subscribePage.intro'),
+    title: data.subscribePage.pageTitle,
+    description: data.subscribePage.intro,
     alternates: buildAlternates(locale, '/suscribirse'),
   };
 }
@@ -22,12 +31,18 @@ export default async function SubscribePage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
 
+  const data = await loadSubscribePageData(locale);
+  const sp = data.subscribePage;
+
   return (
     <>
       <PageHero
         eyebrowKey="subscribePage.eyebrow"
         titleKey="subscribePage.h1"
         introKey="subscribePage.intro"
+        eyebrow={sp.eyebrow}
+        title={sp.h1}
+        intro={sp.intro}
         bgText="NEWSLETTER"
       />
       <div className="gold-divider" />

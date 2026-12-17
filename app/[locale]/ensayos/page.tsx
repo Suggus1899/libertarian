@@ -1,23 +1,35 @@
-import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { setRequestLocale } from 'next-intl/server';
 import { Metadata } from 'next';
 import { Suspense } from 'react';
 import { PageHero } from '@/components/PageHero';
 import { EssaysList } from '@/components/EssaysList';
 import { getEssays } from '@/lib/essays';
 import { buildAlternates } from '@/lib/seo';
+import { getWpPageData } from '@/lib/wp-pages';
 
 type Props = {
   params: Promise<{ locale: string }>;
 };
 
+async function loadEssaysPageData(locale: string) {
+  const safeLocale = locale === 'en' ? 'en' : 'es';
+  const msgs = (await import(`../../../messages/${safeLocale}.json`)).default as {
+    essaysPage: { pageTitle: string; eyebrow: string; h1: string; intro: string };
+  };
+
+  return getWpPageData(safeLocale, 'ensayos', {
+    essaysPage: msgs.essaysPage,
+  });
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
-  const t = await getTranslations({ locale });
+  const data = await loadEssaysPageData(locale);
   const base = (process.env.NEXT_PUBLIC_SITE_URL || 'https://libertarianforum.org').replace(/\/$/, '');
   const alternates = buildAlternates(locale, '/ensayos');
   return {
-    title: t('essaysPage.pageTitle'),
-    description: t('essaysPage.intro'),
+    title: data.essaysPage.pageTitle,
+    description: data.essaysPage.intro,
     alternates:
       locale === 'es'
         ? { ...alternates, types: { 'application/rss+xml': `${base}/rss.xml` } }
@@ -29,7 +41,7 @@ export default async function EssaysPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
 
-  const items = await getEssays(locale);
+  const [data, items] = await Promise.all([loadEssaysPageData(locale), getEssays(locale)]);
 
   return (
     <>
@@ -37,6 +49,9 @@ export default async function EssaysPage({ params }: Props) {
         eyebrowKey="essaysPage.eyebrow"
         titleKey="essaysPage.h1"
         introKey="essaysPage.intro"
+        eyebrow={data.essaysPage.eyebrow}
+        title={data.essaysPage.h1}
+        intro={data.essaysPage.intro}
         bgText="ENSAYOS"
       />
       <div className="gold-divider" />

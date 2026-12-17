@@ -5,7 +5,13 @@ import { useTranslations } from 'next-intl';
 import { sendContactMessage } from '@/app/[locale]/actions/contact';
 import { Button } from './Button';
 
-export function ContactForm() {
+export function ContactForm({
+  formTitle,
+  serviceOptions: wpServiceOptions,
+}: {
+  formTitle?: string;
+  serviceOptions?: string[];
+}) {
   const t = useTranslations('contactPage');
   const [state, formAction, pending] = useActionState(sendContactMessage, null);
 
@@ -16,7 +22,10 @@ export function ContactForm() {
     { name: 'country', type: 'text', required: false },
   ] as const;
 
-  const serviceOptions = t.raw('serviceOptions') as string[];
+  const serviceOptions =
+    wpServiceOptions && wpServiceOptions.length > 0
+      ? wpServiceOptions
+      : (t.raw('serviceOptions') as string[]);
 
   return (
     <form
@@ -24,7 +33,7 @@ export function ContactForm() {
       className="border border-gris-brd bg-gris-bg p-6 sm:p-8 lg:p-12"
     >
       <h3 className="mb-7 font-display text-[1.6rem] font-bold text-negro">
-        {t('formTitle')}
+        {formTitle ?? t('formTitle')}
       </h3>
 
       <div className="grid gap-5 md:grid-cols-2">

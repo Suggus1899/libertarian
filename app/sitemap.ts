@@ -1,95 +1,85 @@
 import type { MetadataRoute } from 'next';
-import { desc, eq } from 'drizzle-orm';
-import { routing, getPathname } from '@/i18n/routing';
 import { getEssays } from '@/lib/essays';
-import { db } from '@/lib/db';
-import { articles } from '@/lib/db/schema';
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://libertarianforum.org').replace(/\/$/, '');
 
-export const revalidate = 3600;
-
-const staticPaths = [
-  '/',
-  '/nosotros',
-  '/servicios',
-  '/ensayos',
-  '/contacto',
-  '/equipo',
-  '/recursos',
-  '/suscribirse',
-  '/donar',
-  '/privacidad',
-  '/terminos',
-] as const;
+const STATIC_ROUTES: Array<{ es: string; en: string; priority: number; changeFrequency: 'weekly' | 'monthly' }> = [
+  { es: '', en: '', priority: 1.0, changeFrequency: 'weekly' },
+  { es: '/nosotros', en: '/about', priority: 0.8, changeFrequency: 'monthly' },
+  { es: '/servicios', en: '/services', priority: 0.8, changeFrequency: 'monthly' },
+  { es: '/ensayos', en: '/essays', priority: 0.9, changeFrequency: 'weekly' },
+  { es: '/contacto', en: '/contact', priority: 0.7, changeFrequency: 'monthly' },
+  { es: '/equipo', en: '/team', priority: 0.7, changeFrequency: 'monthly' },
+  { es: '/recursos', en: '/resources', priority: 0.7, changeFrequency: 'monthly' },
+  { es: '/suscribirse', en: '/subscribe', priority: 0.6, changeFrequency: 'monthly' },
+  { es: '/donar', en: '/donate', priority: 0.6, changeFrequency: 'monthly' },
+  { es: '/privacidad', en: '/privacy', priority: 0.3, changeFrequency: 'monthly' },
+  { es: '/terminos', en: '/terms', priority: 0.3, changeFrequency: 'monthly' },
+];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const now = new Date();
   const entries: MetadataRoute.Sitemap = [];
 
-  const staticLastMod = new Date(process.env.VERCEL_GIT_COMMIT_SHA ? Date.now() : 0);
+  for (const route of STATIC_ROUTES) {
+    const esUrl = `${siteUrl}/es${route.es}`;
+    const enUrl = `${siteUrl}/en${route.en}`;
+    const languages = { es: esUrl, en: enUrl };
 
-  for (const path of staticPaths) {
-    for (const locale of routing.locales) {
-      entries.push({
-        url: `${siteUrl}${getPathname({ locale, href: path })}`,
-        lastModified: staticLastMod,
-        changeFrequency: path === '/' || path === '/ensayos' ? 'weekly' : 'monthly',
-        priority: path === '/' ? 1.0 : 0.7,
-        alternates: {
-          languages: Object.fromEntries(
-            routing.locales.map((l) => [l, `${siteUrl}${getPathname({ locale: l, href: path })}`]),
-          ),
-        },
-      });
-    }
+    entries.push(
+      {
+        url: esUrl,
+        lastModified: now,
+        changeFrequency: route.changeFrequency,
+        priority: route.priority,
+        alternates: { languages },
+      },
+      {
+        url: enUrl,
+        lastModified: now,
+        changeFrequency: route.changeFrequency,
+        priority: route.priority,
+        alternates: { languages },
+      },
+    );
   }
 
-  const slugPresence = new Map<string, { locales: Set<string>; updated: Date }>();
-  try {
-    const rows = await db
-      .select({ slug: articles.slug, locale: articles.locale, updatedAt: articles.updatedAt })
-      .from(articles)
-      .where(eq(articles.published, true))
-      .orderBy(desc(articles.updatedAt));
+  const [esEssays, enEssays] = await Promise.all([getEssays('es'), getEssays('en')]);
 
-    for (const row of rows) {
-      const entry = slugPresence.get(row.slug) ?? { locales: new Set<string>(), updated: row.updatedAt };
-      entry.locales.add(row.locale);
-      if (row.updatedAt > entry.updated) entry.updated = row.updatedAt;
-      slugPresence.set(row.slug, entry);
-    }
-  } catch {
-    // DB not available (e.g. build without DATABASE_URL) — fall back to per-locale essays call.
-    for (const locale of routing.locales) {
-      const essays = await getEssays(locale);
-      for (const essay of essays) {
-        entries.push({
-          url: `${siteUrl}${getPathname({ locale, href: { pathname: '/ensayos/[slug]', params: { slug: essay.slug } } })}`,
-          lastModified: staticLastMod,
-          changeFrequency: 'monthly',
-          priority: 0.6,
-        });
-      }
-    }
-    return entries;
+  for (const essay of esEssays) {
+    const esUrl = `${siteUrl}/es/ensayos/${essay.slug}`;
+    entries.push({
+      url: esUrl,
+      lastModified: essay.updatedAt ?? essay.publishedAt ?? now,
+      changeFrequency: 'weekly',
+      priority: 0.8,
+      alternates: essay.translationSlug
+        ? {
+            languages: {
+              es: esUrl,
+              en: `${siteUrl}/en/essays/${essay.translationSlug}`,
+            },
+          }
+        : undefined,
+    });
   }
 
-  for (const [slug, { locales, updated }] of slugPresence) {
-    for (const locale of locales) {
-      const languages: Record<string, string> = {};
-      if (locales.size > 1) {
-        for (const l of locales) {
-          languages[l] = `${siteUrl}${getPathname({ locale: l, href: { pathname: '/ensayos/[slug]', params: { slug } } })}`;
-        }
-      }
-      entries.push({
-        url: `${siteUrl}${getPathname({ locale, href: { pathname: '/ensayos/[slug]', params: { slug } } })}`,
-        lastModified: updated,
-        changeFrequency: 'monthly',
-        priority: 0.6,
-        ...(locales.size > 1 && { alternates: { languages } }),
-      });
-    }
+  for (const essay of enEssays) {
+    const enUrl = `${siteUrl}/en/essays/${essay.slug}`;
+    entries.push({
+      url: enUrl,
+      lastModified: essay.updatedAt ?? essay.publishedAt ?? now,
+      changeFrequency: 'weekly',
+      priority: 0.8,
+      alternates: essay.translationSlug
+        ? {
+            languages: {
+              es: `${siteUrl}/es/ensayos/${essay.translationSlug}`,
+              en: enUrl,
+            },
+          }
+        : undefined,
+    });
   }
 
   return entries;

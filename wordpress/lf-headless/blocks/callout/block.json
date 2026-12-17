@@ -1,0 +1,30 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 2,
+  "name": "lf/callout",
+  "version": "1.0.0",
+  "title": "Callout / Cita destacada",
+  "category": "formatting",
+  "icon": "format-quote",
+  "description": "Bloque destacado con variantes quote, info y warning más cita opcional de autor.",
+  "supports": {
+    "html": false
+  },
+  "attributes": {
+    "variant": {
+      "type": "string",
+      "default": "quote"
+    },
+    "content": {
+      "type": "string",
+      "source": "html",
+      "selector": "p"
+    },
+    "cite": {
+      "type": "string",
+      "default": ""
+    }
+  },
+  "editorScript": "file:./index.js",
+  "editorStyle": "file:./editor.css"
+}

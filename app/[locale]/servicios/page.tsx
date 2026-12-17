@@ -1,19 +1,33 @@
-import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { setRequestLocale } from 'next-intl/server';
 import { Metadata } from 'next';
 import { PageHero } from '@/components/PageHero';
 import { ServicesList } from '@/components/ServicesList';
 import { buildAlternates } from '@/lib/seo';
+import { getWpPageData, getWpServices } from '@/lib/wp-pages';
 
 type Props = {
   params: Promise<{ locale: string }>;
 };
 
+async function loadServicesPageData(locale: string) {
+  const safeLocale = locale === 'en' ? 'en' : 'es';
+  const msgs = (await import(`../../../messages/${safeLocale}.json`)).default as {
+    servicesPage: { pageTitle: string; eyebrow: string; h1: string; intro: string };
+    services: { request: string };
+  };
+
+  return getWpPageData(safeLocale, 'servicios', {
+    servicesPage: msgs.servicesPage,
+    servicesHeader: { request: msgs.services.request },
+  });
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
-  const t = await getTranslations({ locale });
+  const data = await loadServicesPageData(locale);
   return {
-    title: t('servicesPage.pageTitle'),
-    description: t('servicesPage.intro'),
+    title: data.servicesPage.pageTitle,
+    description: data.servicesPage.intro,
     alternates: buildAlternates(locale, '/servicios'),
   };
 }
@@ -22,16 +36,21 @@ export default async function ServicesPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
 
+  const [data, items] = await Promise.all([loadServicesPageData(locale), getWpServices(locale)]);
+
   return (
     <>
       <PageHero
         eyebrowKey="servicesPage.eyebrow"
         titleKey="servicesPage.h1"
         introKey="servicesPage.intro"
+        eyebrow={data.servicesPage.eyebrow}
+        title={data.servicesPage.h1}
+        intro={data.servicesPage.intro}
         bgText="STRATEGY"
       />
       <div className="gold-divider" />
-      <ServicesList />
+      <ServicesList items={items} requestLabel={data.servicesHeader.request} />
     </>
   );
 }

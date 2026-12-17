@@ -1,17 +1,38 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { renderRichInline } from '@/lib/rich-text';
 import { Button } from './Button';
 
-export function Hero() {
+export interface HeroData {
+  eyebrow: string;
+  h1: string;
+  description: string;
+  ctaPrimary: string;
+  ctaSecondary: string;
+  stats: {
+    ideas: { label: string; desc: string };
+    tesis: { label: string; desc: string };
+    strat: { label: string; desc: string };
+    mktg: { label: string; desc: string };
+  };
+}
+
+export function Hero({ data }: { data?: HeroData }) {
   const t = useTranslations('hero');
 
-  const stats = [
-    { label: t('stats.ideas.label'), desc: t('stats.ideas.desc') },
-    { label: t('stats.tesis.label'), desc: t('stats.tesis.desc') },
-    { label: t('stats.strat.label'), desc: t('stats.strat.desc') },
-    { label: t('stats.mktg.label'), desc: t('stats.mktg.desc') },
-  ];
+  const eyebrow = data?.eyebrow ?? t('eyebrow');
+  const ctaPrimary = data?.ctaPrimary ?? t('ctaPrimary');
+  const ctaSecondary = data?.ctaSecondary ?? t('ctaSecondary');
+
+  const stats = data?.stats
+    ? [data.stats.ideas, data.stats.tesis, data.stats.strat, data.stats.mktg]
+    : [
+        { label: t('stats.ideas.label'), desc: t('stats.ideas.desc') },
+        { label: t('stats.tesis.label'), desc: t('stats.tesis.desc') },
+        { label: t('stats.strat.label'), desc: t('stats.strat.desc') },
+        { label: t('stats.mktg.label'), desc: t('stats.mktg.desc') },
+      ];
 
   return (
     <section className="relative grid min-h-screen items-start gap-12 overflow-hidden bg-blanco px-6 pb-20 pt-32 lg:grid-cols-2 lg:items-start lg:px-14 lg:pb-20 lg:pt-32">
@@ -23,23 +44,27 @@ export function Hero() {
       </span>
 
       <div className="relative z-10 max-w-2xl">
-        <div className="eyebrow animate-fade-up opacity-0">{t('eyebrow')}</div>
+        <div className="eyebrow animate-fade-up opacity-0">{eyebrow}</div>
         <h1 className="animate-fade-up animation-delay-200 font-display text-[clamp(1.4rem,5vw,4.4rem)] font-black uppercase leading-[1.08] tracking-[1px] text-negro opacity-0">
-          {t.rich('h1', {
-            br: () => <br />,
-            em: (chunks) => <em className="italic text-dorado">{chunks}</em>,
-          })}
+          {data?.h1
+            ? renderRichInline(data.h1)
+            : t.rich('h1', {
+                br: () => <br />,
+                em: (chunks) => <em className="italic text-dorado">{chunks}</em>,
+              })}
         </h1>
         <div className="gold-rule animate-fade-up animation-delay-200 opacity-0" />
         <p className="animate-fade-up animation-delay-300 max-w-[500px] text-[1.05rem] leading-[1.85] text-gris-med opacity-0">
-          {t.rich('description', {
-            strong: (chunks) => <strong className="font-semibold text-negro">{chunks}</strong>,
-          })}
+          {data?.description
+            ? renderRichInline(data.description)
+            : t.rich('description', {
+                strong: (chunks) => <strong className="font-semibold text-negro">{chunks}</strong>,
+              })}
         </p>
         <div className="animate-fade-up animation-delay-400 mt-10 flex flex-wrap gap-3.5 opacity-0">
-          <Button href="/servicios">{t('ctaPrimary')}</Button>
+          <Button href="/servicios">{ctaPrimary}</Button>
           <Button href="/ensayos" variant="outline">
-            {t('ctaSecondary')}
+            {ctaSecondary}
           </Button>
         </div>
       </div>

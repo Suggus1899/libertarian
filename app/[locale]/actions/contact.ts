@@ -1,8 +1,10 @@
 'use server';
 
+import { getLocale } from 'next-intl/server';
 import { Resend } from 'resend';
 import { z } from 'zod';
 import { checkRateLimit } from '@/lib/ratelimit';
+import { saveContactToWp } from '@/lib/wordpress';
 
 const schema = z.object({
   name: z.string().min(2, 'nameRequired'),
@@ -37,6 +39,15 @@ export async function sendContactMessage(
   }
 
   const data = parsed.data;
+  const locale = await getLocale().catch(() => 'es');
+
+  let savedInWp = false;
+  try {
+    const wpResult = await saveContactToWp({ ...data, locale });
+    savedInWp = wpResult.saved;
+  } catch (err) {
+    console.error('[contact] Failed to persist in WordPress:', err);
+  }
 
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.CONTACT_FROM_EMAIL;
@@ -61,11 +72,13 @@ export async function sendContactMessage(
         ].join('\n'),
       });
     } catch {
-      return { success: false, error: 'sendFailed' };
+      if (!savedInWp) {
+        return { success: false, error: 'sendFailed' };
+      }
     }
-  } else {
-    // Fallback for local development / missing env vars.
-    console.log('[contact] Missing email config. Data:', data);
+  } else if (!savedInWp) {
+    // Fallback for local development when neither Resend nor WP is configured.
+    console.log('[contact] Missing email & WP config. Data:', data);
   }
 
   return { success: true };

@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { draftMode } from 'next/headers';
 import { after } from 'next/server';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { Metadata } from 'next';
@@ -9,9 +10,9 @@ import { TableOfContents } from '@/components/TableOfContents';
 import { ShareButtons } from '@/components/ShareButtons';
 import { ReadingProgress } from '@/components/ReadingProgress';
 import { addHeadingIds } from '@/lib/heading-ids';
-import { getEssays } from '@/lib/essays';
+import { getEssayBySlug, getEssays } from '@/lib/essays';
+import { incrementEssayViews } from '@/lib/wordpress';
 import { buildCanonical } from '@/lib/seo';
-import { incrementViews } from '@/app/admin/actions';
 
 type Props = {
   params: Promise<{ locale: string; slug: string }>;
@@ -19,8 +20,8 @@ type Props = {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
-  const allEssays = await getEssays(locale);
-  const essay = allEssays.find((e) => e.slug === slug) ?? null;
+  const { isEnabled: isPreview } = await draftMode();
+  const essay = await getEssayBySlug(locale, slug, { preview: isPreview });
 
   if (!essay) {
     const t = await getTranslations({ locale });
@@ -29,20 +30,37 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
   const title = essay.seoTitle || essay.title;
   const description = essay.seoDescription || essay.description;
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
   const ogImage = essay.featuredImage
     ? essay.featuredImage
     : `${siteUrl}/api/og?title=${encodeURIComponent(title)}&category=${encodeURIComponent(essay.category)}`;
 
+  const canonical = buildCanonical(locale, `/ensayos/${slug}`);
+  const languages = essay.translationSlug
+    ? {
+        es:
+          locale === 'es'
+            ? `${siteUrl}/es/ensayos/${slug}`
+            : `${siteUrl}/es/ensayos/${essay.translationSlug}`,
+        en:
+          locale === 'en'
+            ? `${siteUrl}/en/essays/${slug}`
+            : `${siteUrl}/en/essays/${essay.translationSlug}`,
+      }
+    : undefined;
+
   return {
     title: essay.seoTitle ? { absolute: title } : title,
     description,
-    alternates: { canonical: buildCanonical(locale, `/ensayos/${slug}`) },
+    alternates: {
+      canonical,
+      ...(languages ? { languages } : {}),
+    },
     openGraph: {
       title,
       description,
       type: 'article',
-      url: buildCanonical(locale, `/ensayos/${slug}`),
+      url: canonical,
       images: [ogImage],
     },
     twitter: {
@@ -52,24 +70,27 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       images: [ogImage],
     },
   };
-  // No cross-locale `alternates.languages` here: admin-authored essays/opinion
-  // pieces don't generally have a matching translation at the same slug in
-  // the other locale, so we avoid sending Google an incorrect hreflang link.
 }
 
 export default async function EssayDetailPage({ params }: Props) {
   const { locale, slug } = await params;
   setRequestLocale(locale);
 
+  const { isEnabled: isPreview } = await draftMode();
   const t = await getTranslations();
-  const allEssays = await getEssays(locale);
-  const essay = allEssays.find((e) => e.slug === slug) ?? null;
+  const [essay, allEssays] = await Promise.all([
+    getEssayBySlug(locale, slug, { preview: isPreview }),
+    getEssays(locale),
+  ]);
 
   if (!essay) {
     notFound();
   }
 
-  after(() => incrementViews(slug, locale).catch(() => {}));
+  if (!isPreview && essay.wpId) {
+    const wpId = essay.wpId;
+    after(() => incrementEssayViews(wpId).catch(() => {}));
+  }
 
   const related = allEssays
     .filter((e) => e.category === essay.category && e.slug !== slug)
@@ -113,6 +134,18 @@ export default async function EssayDetailPage({ params }: Props) {
         as="p"
       />
       <div className="gold-divider" />
+      {isPreview && (
+        <div className="border-b border-dorado/40 bg-dorado/15 px-6 py-3 text-center text-xs font-semibold text-negro">
+          {locale === 'en' ? 'Draft preview mode (WordPress)' : 'Modo vista previa de borrador (WordPress)'}
+          {' · '}
+          <a
+            href={`/api/exit-preview?redirect=${encodeURIComponent(`/${locale}/${locale === 'en' ? 'essays' : 'ensayos'}`)}`}
+            className="underline hover:text-dorado"
+          >
+            {locale === 'en' ? 'Exit preview' : 'Salir de vista previa'}
+          </a>
+        </div>
+      )}
       <article className="bg-blanco px-6 py-16 lg:px-14">
         <div className="mx-auto max-w-3xl">
           <div className="mb-10 border-b border-gris-brd pb-10">
@@ -147,8 +180,7 @@ export default async function EssayDetailPage({ params }: Props) {
           <TableOfContents html={essay.contentHtml} />
           <div
             className="prose prose-lg max-w-none prose-headings:font-display prose-headings:text-negro prose-p:text-gris-med prose-a:text-dorado"
-            // Content is authored exclusively by the site's single trusted admin via the
-            // Tiptap editor (or hardcoded in messages/*.json), never by public visitors.
+            // Content is authored in WordPress Gutenberg (or static fallback in messages/*.json).
             dangerouslySetInnerHTML={{ __html: addHeadingIds(essay.contentHtml) }}
           />
           <div className="mt-12 border-t border-gris-brd pt-10 flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">

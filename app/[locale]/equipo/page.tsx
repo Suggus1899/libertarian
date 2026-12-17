@@ -1,19 +1,29 @@
-import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { setRequestLocale } from 'next-intl/server';
 import { Metadata } from 'next';
+import Image from 'next/image';
 import { PageHero } from '@/components/PageHero';
 import { Users } from 'lucide-react';
 import { buildAlternates } from '@/lib/seo';
+import { getWpPageData, getWpTeam } from '@/lib/wp-pages';
 
 type Props = {
   params: Promise<{ locale: string }>;
 };
 
+async function loadTeamPageData(locale: string) {
+  const safeLocale = locale === 'en' ? 'en' : 'es';
+  const msgs = (await import(`../../../messages/${safeLocale}.json`)).default as {
+    teamPage: { pageTitle: string; eyebrow: string; h1: string; intro: string };
+  };
+  return getWpPageData(safeLocale, 'equipo', { teamPage: msgs.teamPage });
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
-  const t = await getTranslations({ locale });
+  const data = await loadTeamPageData(locale);
   return {
-    title: t('teamPage.pageTitle'),
-    description: t('teamPage.intro'),
+    title: data.teamPage.pageTitle,
+    description: data.teamPage.intro,
     alternates: buildAlternates(locale, '/equipo'),
   };
 }
@@ -22,8 +32,7 @@ export default async function TeamPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
 
-  const t = await getTranslations();
-  const members = t.raw('team') as Array<{ name: string; role: string; bio: string }>;
+  const [data, members] = await Promise.all([loadTeamPageData(locale), getWpTeam(locale)]);
 
   return (
     <>
@@ -31,6 +40,9 @@ export default async function TeamPage({ params }: Props) {
         eyebrowKey="teamPage.eyebrow"
         titleKey="teamPage.h1"
         introKey="teamPage.intro"
+        eyebrow={data.teamPage.eyebrow}
+        title={data.teamPage.h1}
+        intro={data.teamPage.intro}
         bgText="TEAM"
       />
       <div className="gold-divider" />
@@ -39,11 +51,15 @@ export default async function TeamPage({ params }: Props) {
           <div className="grid gap-6 md:grid-cols-2">
             {members.map((member) => (
               <article
-                key={member.name}
+                key={member.id}
                 className="flex gap-6 border border-gris-brd bg-gris-bg p-6 sm:p-8 transition hover:shadow-[0_8px_32px_rgba(0,0,0,0.07)]"
               >
-                <div className="flex h-16 w-16 flex-shrink-0 items-center justify-center bg-negro text-blanco">
-                  <Users className="h-7 w-7" strokeWidth={1.5} />
+                <div className="relative flex h-16 w-16 flex-shrink-0 items-center justify-center overflow-hidden bg-negro text-blanco">
+                  {member.photoUrl ? (
+                    <Image src={member.photoUrl} alt={member.name} fill className="object-cover" />
+                  ) : (
+                    <Users className="h-7 w-7" strokeWidth={1.5} />
+                  )}
                 </div>
                 <div>
                   <h3 className="font-display text-lg font-bold text-negro">

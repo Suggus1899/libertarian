@@ -1,67 +1,44 @@
-# Guía de Administración — Libertarian Forum
-
-## Sitio
-
-**URL**: https://libertarian-nine.vercel.app
+# Guía Editorial — Libertarian Forum (WordPress Headless)
 
 ## Acceso al panel
 
-**Admin**: https://libertarian-nine.vercel.app/admin/login
+Todo el contenido del sitio se administra desde **WordPress**:
 
-**Atajo**: triple click rápido sobre "LIBERTARIAN FORUM" en el footer de cualquier página.
+- **Desarrollo local (LocalWP):** `http://libertarian-cms.local/wp-admin/`
+- **Producción (cuando se despliegue en VPS):** `https://cms.<tudominio>/wp-admin/`
 
-## Credenciales
+---
 
-- **Email**: `admin@libertarianforum.org`
-- **Contraseña**: `Admin123*`
+## Publicar un ensayo o artículo de opinión
 
-## Crear un ensayo o artículo
+1. En WordPress, ve a **Entradas → Añadir entrada**.
+2. Completa:
+   - **Título** y **slug** (enlace permanente).
+   - **Contenido** con Gutenberg (párrafos, encabezados H2/H3 para la tabla de contenidos, listas, citas, imágenes o el bloque **Callout** en variantes `quote`, `info` y `warning`).
+   - **Extracto:** resumen visible en las tarjetas del listado.
+   - **Categorías:** p. ej. *Filosofía*, *Economía*, *Política*.
+   - **Tipo (Ensayo/Opinión):** marca `Ensayo` o `Artículo de opinión` para los filtros `?type=ensayo` / `?type=opinion`.
+   - **Imagen destacada:** opcional; si no se define, se genera una tarjeta Open Graph dinámica.
+   - **Autor visible (opcional):** en la caja *Autor visible / Vistas acumuladas* (si publica un invitado sin cuenta en WP).
+   - **Idioma (Polylang):** selecciona Español o English.
+   - **Yoast SEO:** título y meta descripción personalizados.
+3. **Vista Previa antes de publicar:** guarda como **Borrador** y pulsa **Vista previa → Previsualizar en una nueva pestaña** (usa Draft Mode en Next.js vía `/api/preview`).
+4. Al hacer clic en **Publicar**:
+   - El plugin `lf-headless` envía el webhook a `/api/revalidate` para actualizar Next.js al instante.
+   - Si falta la traducción al otro idioma en Polylang y está activa la auto-traducción en **Ajustes → LF Headless**, se crea y vincula automáticamente la versión ES ↔ EN.
 
-1. Entrá al admin → click en **+ NUEVO ARTÍCULO**
-2. Completá:
-   - **Título** — se genera el slug automáticamente si lo dejás vacío
-   - **Idioma** — Español o English
-   - **Tipo** — Ensayo o Artículo de opinión
-   - **Categoría** — ej: Filosofía, Economía, Política
-   - **Autor** — nombre del autor
-   - **Descripción corta** — para las tarjetas
-   - **Imagen destacada** — opcional (botón "Elegir imagen destacada")
-   - **Contenido** — editor rich text (negrita, cursiva, títulos, listas, tablas, imágenes, videos, embeds)
-3. Click en **Guardar artículo**
+---
 
-El artículo aparece automáticamente en `/es/ensayos` o `/en/essays`.
+## Editar páginas institucionales y colecciones
 
-## Editar o eliminar
+- **Páginas institucionales** (**Páginas** en WP Admin): `home`/`inicio`, `nosotros`/`about`, `servicios`/`services`, `ensayos`/`essays`, `contacto`/`contact`, `equipo`/`team`, `recursos`/`resources`, `suscribirse`/`subscribe`, `donar`/`donate`, `privacidad`/`privacy`, `terminos`/`terms`.
+  - Privacidad y Términos usan directamente el cuerpo de Gutenberg; los textos estructurados de cada sección se editan en la caja `lf_page_data`.
+- **Servicios** (`lf_service`), **Equipo** (`lf_team` con foto destacada y cargo) y **Recursos** (`lf_resource` con formato, tamaño y URL del PDF en Media Library): cada tipo tiene su menú propio en la barra lateral de WP Admin.
 
-Desde el dashboard del admin, cada artículo tiene botones para **editar** y **eliminar**.
+---
 
-## URLs públicas
+## Ver formularios y métricas
 
-| Página | Español | Inglés |
-|--------|---------|--------|
-| Inicio | `/es` | `/en` |
-| Ensayos | `/es/ensayos` | `/en/essays` |
-| Nosotros | `/es/nosotros` | `/en/about` |
-| Servicios | `/es/servicios` | `/en/services` |
-| Contacto | `/es/contacto` | `/en/contact` |
-
-## Cambiar contraseña
-
-La contraseña se cambia generando un nuevo hash bcrypt y actualizando `ADMIN_PASSWORD_HASH`:
-
-```bash
-pnpm hash-password "NuevaContraseña*"
-```
-
-Copiá el hash resultante y actualizalo en:
-- `.env.local` (local)
-- Vercel → Project Settings → Environment Variables (producción)
-
-Después redeployá: `pnpm exec vercel --prod`
-
-## Base de datos
-
-- **Proveedor**: Supabase (Postgres)
-- **Panel**: https://supabase.com/dashboard/project/srdocibthufmudavokgi
-- **Schema**: se sube con `pnpm db:push`
-- **Inspeccionar**: `pnpm db:studio`
+- **Vistas de artículos:** columna **Vistas** en el listado de **Entradas** (`_lf_views`).
+- **Mensajes de Contacto:** menú lateral **Mensajes de Contacto** (`lf_contact`).
+- **Suscriptores:** menú lateral **Suscriptores** (`lf_subscriber`).

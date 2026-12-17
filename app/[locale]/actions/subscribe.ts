@@ -1,7 +1,9 @@
 'use server';
 
+import { getLocale } from 'next-intl/server';
 import { z } from 'zod';
 import { checkRateLimit } from '@/lib/ratelimit';
+import { saveSubscriberToWp } from '@/lib/wordpress';
 
 const schema = z.object({
   email: z.string().email('invalidEmail'),
@@ -24,6 +26,15 @@ export async function subscribeNewsletter(
     return { success: false, error: parsed.error.issues[0]?.message ?? 'invalidEmail' };
   }
 
+  const locale = await getLocale().catch(() => 'es');
+  let savedInWp = false;
+  try {
+    const wpResult = await saveSubscriberToWp({ email: parsed.data.email, locale });
+    savedInWp = wpResult.saved;
+  } catch (err) {
+    console.error('[subscribe] Failed to persist in WordPress:', err);
+  }
+
   const apiKey = process.env.BREVO_API_KEY;
   if (apiKey) {
     try {
@@ -37,8 +48,12 @@ export async function subscribeNewsletter(
         }),
       });
     } catch {
-      return { success: false, error: 'sendFailed' };
+      if (!savedInWp) {
+        return { success: false, error: 'invalidEmail' };
+      }
     }
+  } else if (!savedInWp) {
+    console.log('[subscribe] Missing Brevo & WP config. Email:', parsed.data.email);
   }
 
   return { success: true };

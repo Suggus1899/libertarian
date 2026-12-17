@@ -1,19 +1,37 @@
-import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { setRequestLocale } from 'next-intl/server';
 import { Metadata } from 'next';
 import { PageHero } from '@/components/PageHero';
 import { ContactForm } from '@/components/ContactForm';
 import { buildAlternates } from '@/lib/seo';
+import { getWpPageData } from '@/lib/wp-pages';
 
 type Props = {
   params: Promise<{ locale: string }>;
 };
 
+async function loadContactPageData(locale: string) {
+  const safeLocale = locale === 'en' ? 'en' : 'es';
+  const msgs = (await import(`../../../messages/${safeLocale}.json`)).default as {
+    contactPage: {
+      pageTitle: string;
+      eyebrow: string;
+      h1: string;
+      intro: string;
+      infoTitle: string;
+      infoDescription: string;
+      formTitle: string;
+      serviceOptions: string[];
+    };
+  };
+  return getWpPageData(safeLocale, 'contacto', { contactPage: msgs.contactPage });
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
-  const t = await getTranslations({ locale });
+  const data = await loadContactPageData(locale);
   return {
-    title: t('contactPage.pageTitle'),
-    description: t('contactPage.intro'),
+    title: data.contactPage.pageTitle,
+    description: data.contactPage.intro,
     alternates: buildAlternates(locale, '/contacto'),
   };
 }
@@ -22,7 +40,8 @@ export default async function ContactPage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
 
-  const t = await getTranslations();
+  const data = await loadContactPageData(locale);
+  const cp = data.contactPage;
 
   return (
     <>
@@ -30,6 +49,9 @@ export default async function ContactPage({ params }: Props) {
         eyebrowKey="contactPage.eyebrow"
         titleKey="contactPage.h1"
         introKey="contactPage.intro"
+        eyebrow={cp.eyebrow}
+        title={cp.h1}
+        intro={cp.intro}
         bgText="CONTACT"
       />
       <div className="gold-divider" />
@@ -38,10 +60,10 @@ export default async function ContactPage({ params }: Props) {
         <div className="mx-auto grid max-w-6xl gap-16 lg:grid-cols-[1fr_2fr]">
           <div>
             <h3 className="font-display text-[1.4rem] font-bold text-negro">
-              {t('contactPage.infoTitle')}
+              {cp.infoTitle}
             </h3>
             <p className="mt-4 text-[0.92rem] leading-[1.75] text-gris-med">
-              {t('contactPage.infoDescription')}
+              {cp.infoDescription}
             </p>
 
             <a
@@ -55,7 +77,7 @@ export default async function ContactPage({ params }: Props) {
             </a>
           </div>
 
-          <ContactForm />
+          <ContactForm formTitle={cp.formTitle} serviceOptions={cp.serviceOptions} />
         </div>
       </section>
     </>

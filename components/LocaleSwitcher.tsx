@@ -7,10 +7,22 @@ export function LocaleSwitcher() {
   const currentLocale = useLocale();
 
   function onChange(nextLocale: string) {
+    const altLink = document.querySelector<HTMLLinkElement>(
+      `link[rel="alternate"][hreflang="${nextLocale}"]`,
+    );
+    if (altLink?.href) {
+      try {
+        const target = new URL(altLink.href, window.location.origin);
+        window.location.href = target.pathname + window.location.search;
+        return;
+      } catch {
+        // Fallback to prefix swap below
+      }
+    }
+
     // Read from URL at click time — avoids stale closure / hydration mismatch
     const path = window.location.pathname;
     const match = path.match(/^\/(es|en)(\/.*)?$/);
-    const locale = match?.[1] ?? 'es';
     const rest = match?.[2] ?? '/';
     window.location.href =
       `/${nextLocale}${rest === '/' ? '' : rest}` + window.location.search;

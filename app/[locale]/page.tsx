@@ -1,25 +1,71 @@
-import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { setRequestLocale } from 'next-intl/server';
 import { Metadata } from 'next';
-import { Hero } from '@/components/Hero';
-import { Features } from '@/components/Features';
-import { AboutPreview } from '@/components/AboutPreview';
-import { ServicesPreview } from '@/components/ServicesPreview';
-import { EssaysPreview } from '@/components/EssaysPreview';
-import { FinalCta } from '@/components/FinalCta';
+import { Hero, type HeroData } from '@/components/Hero';
+import { Features, type FeaturesData } from '@/components/Features';
+import { AboutPreview, type AboutPreviewData } from '@/components/AboutPreview';
+import { ServicesPreview, type ServicesHeaderData } from '@/components/ServicesPreview';
+import { EssaysPreview, type EssaysSectionData } from '@/components/EssaysPreview';
+import { FinalCta, type FinalCtaData } from '@/components/FinalCta';
 import { RevealSection } from '@/components/RevealSection';
 import { getEssays } from '@/lib/essays';
 import { buildAlternates } from '@/lib/seo';
+import { getWpPageData, getWpServices } from '@/lib/wp-pages';
 
 type Props = {
   params: Promise<{ locale: string }>;
 };
 
+async function loadHomePageData(locale: string) {
+  const safeLocale = locale === 'en' ? 'en' : 'es';
+  const msgs = (await import(`../../messages/${safeLocale}.json`)).default as {
+    metadata: { title: string; description: string };
+    hero: HeroData;
+    features: FeaturesData;
+    about: AboutPreviewData;
+    cta: FinalCtaData;
+    services: ServicesHeaderData;
+    essays: EssaysSectionData;
+  };
+
+  const [homeData, servicesPageData, essaysPageData] = await Promise.all([
+    getWpPageData(safeLocale, 'home', {
+      metadata: msgs.metadata,
+      hero: msgs.hero,
+      features: msgs.features,
+      about: msgs.about,
+      cta: msgs.cta,
+    }),
+    getWpPageData(safeLocale, 'servicios', {
+      servicesHeader: {
+        eyebrow: msgs.services.eyebrow,
+        h2: msgs.services.h2,
+        description: msgs.services.description,
+        cta: msgs.services.cta,
+      },
+    }),
+    getWpPageData(safeLocale, 'ensayos', {
+      essaysSection: {
+        eyebrow: msgs.essays.eyebrow,
+        h2: msgs.essays.h2,
+        description: msgs.essays.description,
+        cta: msgs.essays.cta,
+      },
+    }),
+  ]);
+
+  return {
+    homeData,
+    servicesHeader: servicesPageData.servicesHeader,
+    essaysSection: essaysPageData.essaysSection,
+  };
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
-  const msgs = (await import(`../../messages/${locale}.json`)).default as { metadata: { title: string; description: string } };
+  const { homeData } = await loadHomePageData(locale);
   return {
-    title: { absolute: msgs.metadata.title },
-    description: msgs.metadata.description,
+    title: { absolute: homeData.metadata.title },
+    description: homeData.metadata.description,
     alternates: buildAlternates(locale, '/'),
   };
 }
@@ -28,16 +74,20 @@ export default async function HomePage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
 
-  const essays = await getEssays(locale);
+  const [{ homeData, servicesHeader, essaysSection }, essays, services] = await Promise.all([
+    loadHomePageData(locale),
+    getEssays(locale),
+    getWpServices(locale),
+  ]);
 
   return (
     <>
-      <Hero />
-      <RevealSection><Features /></RevealSection>
-      <RevealSection><AboutPreview /></RevealSection>
-      <RevealSection><ServicesPreview /></RevealSection>
-      <RevealSection><EssaysPreview items={essays} /></RevealSection>
-      <RevealSection><FinalCta /></RevealSection>
+      <Hero data={homeData.hero} />
+      <RevealSection><Features data={homeData.features} /></RevealSection>
+      <RevealSection><AboutPreview data={homeData.about} /></RevealSection>
+      <RevealSection><ServicesPreview header={servicesHeader} items={services} /></RevealSection>
+      <RevealSection><EssaysPreview items={essays} section={essaysSection} /></RevealSection>
+      <RevealSection><FinalCta data={homeData.cta} /></RevealSection>
     </>
   );
 }

@@ -3,10 +3,24 @@
 import { useTranslations } from 'next-intl';
 import Image from 'next/image';
 import { Link } from '@/i18n/routing';
+import { renderRichInline } from '@/lib/rich-text';
 import { Button } from './Button';
 import type { EssayItem } from '@/lib/essays';
 
-export function EssaysPreview({ items }: { items: EssayItem[] }) {
+export interface EssaysSectionData {
+  eyebrow?: string;
+  h2?: string;
+  description?: string;
+  cta?: string;
+}
+
+export function EssaysPreview({
+  items,
+  section,
+}: {
+  items: EssayItem[];
+  section?: EssaysSectionData;
+}) {
   const t = useTranslations('essays');
   const preview = items.slice(0, 3);
 
@@ -14,13 +28,15 @@ export function EssaysPreview({ items }: { items: EssayItem[] }) {
     <section className="bg-gris-bg px-6 py-24 lg:px-14">
       <div className="mx-auto max-w-7xl">
         <div className="section-hdr text-center">
-          <div className="eyebrow eyebrow-center">{t('eyebrow')}</div>
+          <div className="eyebrow eyebrow-center">{section?.eyebrow ?? t('eyebrow')}</div>
           <h2>
-            {t.rich('h2', {
-              em: (chunks) => <em className="italic text-dorado">{chunks}</em>,
-            })}
+            {section?.h2
+              ? renderRichInline(section.h2)
+              : t.rich('h2', {
+                  em: (chunks) => <em className="italic text-dorado">{chunks}</em>,
+                })}
           </h2>
-          <p className="mx-auto">{t('description')}</p>
+          <p className="mx-auto">{section?.description ?? t('description')}</p>
         </div>
 
         <div className="grid gap-6 md:grid-cols-3">
@@ -64,7 +80,7 @@ export function EssaysPreview({ items }: { items: EssayItem[] }) {
         </div>
 
         <div className="mt-14 text-center">
-          <Button href="/ensayos">{t('cta')}</Button>
+          <Button href="/ensayos">{section?.cta ?? t('cta')}</Button>
         </div>
       </div>
     </section>

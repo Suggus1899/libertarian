@@ -1,39 +1,17 @@
 'use client';
 
-import { useRef } from 'react';
-import { useRouter } from '@/i18n/routing';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import Image from 'next/image';
 
 export function Footer() {
   const t = useTranslations();
-  const router = useRouter();
-  const clickCount = useRef(0);
-  const clickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  function handleBrandClick() {
-    clickCount.current += 1;
-    if (clickTimer.current) clearTimeout(clickTimer.current);
-    clickTimer.current = setTimeout(() => {
-      clickCount.current = 0;
-    }, 600);
-
-    if (clickCount.current >= 3) {
-      clickCount.current = 0;
-      router.push('/admin/login' as Parameters<typeof router.push>[0]);
-    }
-  }
 
   return (
     <footer className="section-dark bg-negro px-6 py-14 lg:px-14">
       <div className="mx-auto grid max-w-7xl gap-8 md:grid-cols-2 lg:grid-cols-5 lg:gap-10">
         <div className="lg:col-span-2">
-          <div
-            className="mb-4 flex cursor-default select-none items-center gap-3"
-            onClick={handleBrandClick}
-            title={t('nav.brand')}
-          >
+          <div className="mb-4 flex items-center gap-3">
             <Image
               src="/images/logo-icon.png"
               alt="Libertarian Forum"
@@ -159,7 +137,6 @@ export function Footer() {
       <div className="mx-auto mt-12 flex max-w-7xl flex-col items-center justify-between gap-4 border-t border-white/[0.06] pt-6 text-[0.75rem] text-white/25 md:flex-row">
         <span>{t('footer.copy')}</span>
         <span>{t('footer.motto')}</span>
-        <a href="/admin/login" className="transition hover:text-white/50">Admin</a>
       </div>
     </footer>
   );

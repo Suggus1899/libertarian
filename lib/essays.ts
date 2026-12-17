@@ -1,10 +1,14 @@
-import { desc, eq, and, or, isNotNull, lte } from 'drizzle-orm';
-import { getTranslations } from 'next-intl/server';
-import { db } from './db';
-import { articles } from './db/schema';
 import { readingTime } from './reading-time';
+import {
+  isWordPressConfigured,
+  normalizeLocale,
+  toWpLanguageEnum,
+  wpQuery,
+  type WpLocale,
+} from './wordpress';
 
 export type EssayItem = {
+  wpId?: number;
   slug: string;
   category: string;
   title: string;
@@ -16,109 +20,255 @@ export type EssayItem = {
   seoTitle: string | null;
   seoDescription: string | null;
   type: 'ensayo' | 'opinion' | null;
+  views?: number;
+  translationSlug?: string | null;
   publishedAt: Date | null;
   updatedAt: Date | null;
   readingTime: number;
 };
 
-function formatDate(date: Date, locale: string) {
-  return new Intl.DateTimeFormat(locale === 'es' ? 'es-ES' : 'en-US', {
-    day: 'numeric',
-    month: 'long',
+interface WpPostNode {
+  databaseId: number;
+  slug: string;
+  title: string | null;
+  excerpt: string | null;
+  content: string | null;
+  date: string | null;
+  modified: string | null;
+  customAuthor: string | null;
+  views: number | null;
+  author?: { node?: { name?: string | null } | null } | null;
+  categories?: { nodes?: Array<{ name?: string | null; slug?: string | null }> | null } | null;
+  articleTypes?: { nodes?: Array<{ name?: string | null; slug?: string | null }> | null } | null;
+  featuredImage?: { node?: { sourceUrl?: string | null; altText?: string | null } | null } | null;
+  language?: { slug?: string | null } | null;
+  translations?: Array<{ slug?: string | null; language?: { slug?: string | null } | null } | null> | null;
+  seo?: { title?: string | null; metaDesc?: string | null } | null;
+}
+
+const POST_LIST_FIELDS = `
+  databaseId
+  slug
+  title
+  excerpt
+  content
+  date
+  modified
+  customAuthor
+  views
+  author { node { name } }
+  categories { nodes { name slug } }
+  articleTypes { nodes { name slug } }
+  featuredImage { node { sourceUrl altText } }
+  language { slug }
+  translations {
+    slug
+    language { slug }
+  }
+`;
+
+const POSTS_LIST_QUERY = `
+  query GetPosts($language: LanguageCodeFilterEnum!) {
+    posts(first: 100, where: { language: $language, status: PUBLISH, orderby: { field: DATE, order: DESC } }) {
+      nodes {
+        ${POST_LIST_FIELDS}
+      }
+    }
+  }
+`;
+
+const POST_BY_SLUG_QUERY = `
+  query GetPostBySlug($slug: ID!, $asPreview: Boolean = false) {
+    post(id: $slug, idType: SLUG, asPreview: $asPreview) {
+      ${POST_LIST_FIELDS}
+      seo {
+        title
+        metaDesc
+      }
+    }
+  }
+`;
+
+const POST_BY_DATABASE_ID_QUERY = `
+  query GetPostById($id: ID!, $asPreview: Boolean = true) {
+    post(id: $id, idType: DATABASE_ID, asPreview: $asPreview) {
+      ${POST_LIST_FIELDS}
+      seo {
+        title
+        metaDesc
+      }
+    }
+  }
+`;
+
+function stripHtml(input: string): string {
+  return input
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#039;|&apos;/gi, "'")
+    .replace(/\[&hellip;\]|\[…\]/g, '...')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function formatWpDate(isoDate: string | null, locale: WpLocale): string {
+  if (!isoDate) return '';
+  const parsed = new Date(isoDate);
+  if (Number.isNaN(parsed.getTime())) return '';
+  return new Intl.DateTimeFormat(locale === 'en' ? 'en-US' : 'es-ES', {
     year: 'numeric',
-  }).format(date);
+    month: 'long',
+    day: 'numeric',
+  }).format(parsed);
 }
 
-function escapeHtml(text: string) {
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+function resolveArticleType(node: WpPostNode): 'ensayo' | 'opinion' {
+  const slugs = (node.articleTypes?.nodes ?? []).map((n) => n?.slug?.toLowerCase() ?? '');
+  if (slugs.some((s) => s === 'opinion' || s.startsWith('opinion-'))) {
+    return 'opinion';
+  }
+  return 'ensayo';
 }
 
-/** Merges the static (hardcoded) essays from messages/*.json with DB-backed
- * articles (essays and opinion pieces) created from the admin panel. */
-export async function getEssays(locale: string): Promise<EssayItem[]> {
-  const t = await getTranslations({ locale });
-  const staticItems = t.raw('essays.items') as Array<{
-    slug: string;
-    category: string;
-    title: string;
-    description: string;
-    date: string;
-    author: string;
-    full: string[];
-  }>;
+function mapWpPostToEssay(node: WpPostNode, locale: WpLocale): EssayItem {
+  const contentHtml = node.content ?? '';
+  const excerptText = stripHtml(node.excerpt ?? '');
+  const fallbackDesc = stripHtml(contentHtml).slice(0, 200);
+  const description = excerptText || (fallbackDesc.length === 200 ? `${fallbackDesc}...` : fallbackDesc);
 
-  const staticMapped: EssayItem[] = staticItems.map((item) => {
-    const html = item.full.map((p) => `<p>${escapeHtml(p)}</p>`).join('');
-    return {
-      slug: item.slug,
-      category: item.category,
-      title: item.title,
-      description: item.description,
-      date: item.date,
-      author: item.author,
-      contentHtml: html,
-      featuredImage: null,
-      seoTitle: null,
-      seoDescription: null,
-      type: null,
-      publishedAt: null,
-      updatedAt: null,
-      readingTime: readingTime(html),
-    };
-  });
+  const publishedAt = node.date ? new Date(node.date) : null;
+  const updatedAt = node.modified ? new Date(node.modified) : publishedAt;
 
-  let dbItems: EssayItem[] = [];
+  const translation = (node.translations ?? []).find(
+    (t) => t?.slug && t.language?.slug && t.language.slug !== locale,
+  );
+
+  return {
+    wpId: node.databaseId,
+    slug: node.slug,
+    category: node.categories?.nodes?.[0]?.name?.trim() || (locale === 'en' ? 'Essays' : 'Ensayos'),
+    title: node.title?.trim() || node.slug,
+    description,
+    date: formatWpDate(node.date, locale),
+    author: node.customAuthor?.trim() || node.author?.node?.name?.trim() || 'Libertarian Forum',
+    contentHtml,
+    featuredImage: node.featuredImage?.node?.sourceUrl ?? null,
+    seoTitle: node.seo?.title?.trim() || null,
+    seoDescription: node.seo?.metaDesc?.trim() || null,
+    type: resolveArticleType(node),
+    views: typeof node.views === 'number' ? node.views : 0,
+    translationSlug: translation?.slug ?? null,
+    publishedAt: publishedAt && !Number.isNaN(publishedAt.getTime()) ? publishedAt : null,
+    updatedAt: updatedAt && !Number.isNaN(updatedAt.getTime()) ? updatedAt : null,
+    readingTime: readingTime(contentHtml),
+  };
+}
+
+async function getFallbackJsonEssays(locale: WpLocale): Promise<EssayItem[]> {
   try {
-    const now = new Date();
-    const rows = await db
-      .select()
-      .from(articles)
-      .where(
-        and(
-          eq(articles.locale, locale as 'es' | 'en'),
-          or(
-            eq(articles.published, true),
-            and(isNotNull(articles.publishAt), lte(articles.publishAt, now)),
-          ),
-        ),
-      )
-      .orderBy(desc(articles.createdAt));
-
-    dbItems = rows.map((row) => ({
-      slug: row.slug,
-      category: row.category,
-      title: row.title,
-      description: row.description,
-      date: formatDate(row.createdAt, locale),
-      author: row.author,
-      // Rich HTML authored by the (single, trusted) admin in the Tiptap editor.
-      contentHtml: row.content,
-      featuredImage: row.featuredImage,
-      seoTitle: row.seoTitle,
-      seoDescription: row.seoDescription,
-      type: row.type,
-      publishedAt: row.createdAt,
-      updatedAt: row.updatedAt,
-      readingTime: readingTime(row.content),
-    }));
+    const messages = (await import(`@/messages/${locale}.json`)).default as {
+      essays?: {
+        items?: Array<{
+          slug: string;
+          category: string;
+          title: string;
+          description: string;
+          date: string;
+          author: string;
+          full: string[];
+        }>;
+      };
+    };
+    return (messages.essays?.items ?? []).map((item) => {
+      const contentHtml = item.full.map((p) => `<p>${p}</p>`).join('\n');
+      return {
+        slug: item.slug,
+        category: item.category,
+        title: item.title,
+        description: item.description,
+        date: item.date,
+        author: item.author,
+        contentHtml,
+        featuredImage: null,
+        seoTitle: null,
+        seoDescription: null,
+        type: 'ensayo',
+        publishedAt: null,
+        updatedAt: null,
+        readingTime: readingTime(contentHtml),
+      };
+    });
   } catch {
-    // DB not configured yet (e.g. local dev without DATABASE_URL) — fall back to static content only.
-    dbItems = [];
+    return [];
+  }
+}
+
+export async function getEssays(locale: string): Promise<EssayItem[]> {
+  const safeLocale = normalizeLocale(locale);
+
+  if (!isWordPressConfigured()) {
+    return getFallbackJsonEssays(safeLocale);
   }
 
-  // Deduplicate: if a DB article has the same slug as a static essay, skip
-  // the static one. This lets the admin "override" or delete original essays
-  // by managing them from the DB.
-  const dbSlugs = new Set(dbItems.map((i) => i.slug));
-  const staticFiltered = staticMapped.filter((i) => !dbSlugs.has(i.slug));
+  try {
+    const data = await wpQuery<{ posts?: { nodes?: WpPostNode[] } }>(
+      POSTS_LIST_QUERY,
+      { language: toWpLanguageEnum(safeLocale) },
+      { tags: ['wp-posts', `wp-posts-${safeLocale}`] },
+    );
 
-  return [...dbItems, ...staticFiltered];
+    const nodes = (data.posts?.nodes ?? []).filter((n) => n && n.slug && n.slug !== 'hello-world');
+    return nodes.map((node) => mapWpPostToEssay(node, safeLocale));
+  } catch (err) {
+    console.warn('[wp] Falling back to static JSON essays:', err instanceof Error ? err.message : err);
+    return getFallbackJsonEssays(safeLocale);
+  }
 }
 
-export async function getEssayBySlug(locale: string, slug: string): Promise<EssayItem | null> {
-  const items = await getEssays(locale);
-  return items.find((item) => item.slug === slug) ?? null;
+export async function getEssayBySlug(
+  locale: string,
+  slug: string,
+  options: { preview?: boolean } = {},
+): Promise<EssayItem | null> {
+  const safeLocale = normalizeLocale(locale);
+
+  if (!isWordPressConfigured()) {
+    const list = await getFallbackJsonEssays(safeLocale);
+    return list.find((e) => e.slug === slug) ?? null;
+  }
+
+  try {
+    if (options.preview && /^\d+$/.test(slug)) {
+      const byId = await wpQuery<{ post?: WpPostNode | null }>(
+        POST_BY_DATABASE_ID_QUERY,
+        { id: Number(slug), asPreview: true },
+        { preview: true },
+      );
+      if (byId.post) {
+        return mapWpPostToEssay(byId.post, safeLocale);
+      }
+    }
+
+    const data = await wpQuery<{ post?: WpPostNode | null }>(
+      POST_BY_SLUG_QUERY,
+      { slug, asPreview: Boolean(options.preview) },
+      options.preview
+        ? { preview: true }
+        : { tags: ['wp-posts', `wp-post-${slug}`] },
+    );
+
+    if (data.post && data.post.slug !== 'hello-world') {
+      return mapWpPostToEssay(data.post, safeLocale);
+    }
+
+    return null;
+  } catch (err) {
+    console.warn('[wp] getEssayBySlug failed, checking fallback:', err instanceof Error ? err.message : err);
+    const list = await getFallbackJsonEssays(safeLocale);
+    return list.find((e) => e.slug === slug) ?? null;
+  }
 }

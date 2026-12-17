@@ -319,6 +319,69 @@ blockquote.callout footer.callout-cite {
   margin-top: 0.75rem;
 }
 
+/* WordPress Gutenberg block styles for headless essay rendering */
+.prose .wp-block-image {
+  margin: 1.75rem 0;
+}
+
+.prose .wp-block-image img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.prose .wp-block-image figcaption,
+.prose .wp-element-caption {
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--gris-cla);
+  margin-top: 0.5rem;
+}
+
+.prose .aligncenter {
+  margin-left: auto;
+  margin-right: auto;
+  text-align: center;
+}
+
+.prose .alignleft {
+  float: left;
+  margin: 0.25rem 1.5rem 1rem 0;
+  max-width: 50%;
+}
+
+.prose .alignright {
+  float: right;
+  margin: 0.25rem 0 1rem 1.5rem;
+  max-width: 50%;
+}
+
+.prose .wp-block-table {
+  margin: 1.75rem 0;
+  overflow-x: auto;
+}
+
+.prose .wp-block-table table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.prose .wp-block-table th,
+.prose .wp-block-table td {
+  border: 1px solid var(--gris-brd);
+  padding: 0.65rem 0.85rem;
+}
+
+.prose .wp-block-embed {
+  margin: 1.75rem 0;
+}
+
+.prose .wp-block-embed iframe {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  height: auto;
+}
+
 /* Focus visible */
 :focus-visible {
   outline: 2px solid var(--dorado);
