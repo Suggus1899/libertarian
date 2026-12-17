@@ -13,16 +13,17 @@
 # testing
 /coverage
 
-# next.js
+# next.js & build
 /.next/
 /out/
-
-# production
 /build
+*.tsbuildinfo
+next-env.d.ts
 
 # misc
 .DS_Store
 *.pem
+.vercel
 
 # debug
 npm-debug.log*
@@ -30,38 +31,23 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
-.env*
-!.env.example
-!.env.local.example
-
-# vercel
-.vercel
-
-# local uploads (VPS driver, UPLOAD_DRIVER=local)
-/public/uploads/
-
-# devin
-.devin/
-
-# graphify (knowledge graph output)
-/graphify-out/
-
-# typescript
-*.tsbuildinfo
-next-env.d.ts
-
-.vercel
-
-# design assets (local only)
-/nuevo/
-
-.vercel
-# Local environment files
+# local environment files
 .env
 .env.*
+!.env.example
+!.env.local.example
 !.env.*.example
 !.env.sample
 !.env.*.sample
 !.env.template
 !.env.*.template
+
+# local uploads (VPS driver, UPLOAD_DRIVER=local)
+/public/uploads/
+
+# local assets & AI tooling
+/nuevo/
+.claude/
+.devin/
+.gitnexus/
+/graphify-out/
