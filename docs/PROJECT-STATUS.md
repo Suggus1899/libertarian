@@ -25,7 +25,9 @@
 
 ---
 
-## Integración Headless WordPress completada (Fases 0–4 locales)
+## Integración Headless WordPress inicial (fases históricas 0–4 locales)
+
+Esta tabla recoge el estado informado al finalizar la migración inicial. El [plan de administración completa](plan-wordpress-headless.md) tiene su propia numeración y criterios de aceptación.
 
 | Componente / Flujo | Estado | Detalle |
 |---|---|---|

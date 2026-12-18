@@ -1,8 +1,8 @@
 # Guía de Pendientes y Despliegue a Producción — Libertarian Forum (Headless WordPress)
 
-> [!NOTE]
-> **Estado actual del proyecto (Commit `0f4a9f5` en `master`):** Las **Fases 0 a 4 en local ya están completadas y verificadas** (`pnpm lint`, `pnpm build`, pruebas E2E contra LocalWP, Draft Mode, revalidación, auto-traducción, contador de vistas, formularios y Lighthouse `Accessibility 96 / Best Practices 100 / SEO 100 / Agentic Browsing 100`).  
-> Lo único pendiente pertenece a la **carga de activos reales finales** y a la **etapa final de despliegue en el VPS**.
+> Estado histórico de la integración inicial, comprobado entonces sobre el commit 0f4a9f5. Para el alcance ampliado de administración editorial, completar primero las fases 0 a 11 del [plan actual](plan-wordpress-headless.md). Este documento sirve como guía operativa para la fase 12 de VPS y salida a producción.
+>
+> La carga de activos reales sigue pendiente, y esta guía debe actualizarse con evidencia de las nuevas fases antes de usarla para producción.
 
 ---
 

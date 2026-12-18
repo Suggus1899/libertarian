@@ -2,7 +2,7 @@
 
 ## Acceso al panel
 
-Todo el contenido del sitio se administra desde **WordPress**:
+El contenido editorial se administra desde **WordPress**. El [plan de administración completa](plan-wordpress-headless.md) detalla las funciones que aún dependen de archivos locales o campos JSON.
 
 - **Desarrollo local (LocalWP):** `http://libertarian-cms.local/wp-admin/`
 - **Producción (cuando se despliegue en VPS):** `https://cms.<tudominio>/wp-admin/`
