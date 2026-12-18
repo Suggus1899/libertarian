@@ -15,6 +15,26 @@ define( 'LF_HEADLESS_VERSION', '1.0.0' );
 define( 'LF_HEADLESS_PATH', plugin_dir_path( __FILE__ ) );
 define( 'LF_HEADLESS_URL', plugin_dir_url( __FILE__ ) );
 
+/**
+ * Devuelve una etiqueta según el idioma preferido del usuario del escritorio.
+ */
+function lf_admin_text( string $spanish, string $english ): string {
+	$locale = function_exists( 'get_user_locale' ) ? get_user_locale() : get_locale();
+	return 0 === strpos( $locale, 'en_' ) ? $english : $spanish;
+}
+
+/**
+ * Mantiene un secreto existente cuando el campo de contraseña se envía vacío.
+ */
+function lf_sanitize_secret_setting( $value, string $option_name ): string {
+	if ( ! is_scalar( $value ) ) {
+		return (string) get_option( $option_name, '' );
+	}
+
+	$value = sanitize_text_field( (string) $value );
+	return '' === trim( $value ) ? (string) get_option( $option_name, '' ) : $value;
+}
+
 require_once LF_HEADLESS_PATH . 'includes/post-types.php';
 require_once LF_HEADLESS_PATH . 'includes/rest-api.php';
 require_once LF_HEADLESS_PATH . 'includes/translator.php';
@@ -74,6 +94,7 @@ register_activation_hook(
 
 		lf_register_content_models();
 		lf_ensure_article_types();
+		lf_sync_private_record_capabilities();
 		flush_rewrite_rules();
 	}
 );
@@ -105,10 +126,17 @@ add_action(
 	'admin_init',
 	function () {
 		register_setting( 'lf_headless_group', 'lf_headless_frontend_url', 'esc_url_raw' );
-		register_setting( 'lf_headless_group', 'lf_headless_secret', 'sanitize_text_field' );
-		register_setting( 'lf_headless_group', 'lf_headless_revalidate_secret', 'sanitize_text_field' );
-		register_setting( 'lf_headless_group', 'lf_headless_preview_secret', 'sanitize_text_field' );
-		register_setting( 'lf_headless_group', 'lf_headless_mymemory_key', 'sanitize_text_field' );
+		foreach ( array( 'lf_headless_secret', 'lf_headless_revalidate_secret', 'lf_headless_preview_secret', 'lf_headless_mymemory_key' ) as $secret_option ) {
+			register_setting(
+				'lf_headless_group',
+				$secret_option,
+				array(
+					'sanitize_callback' => function ( $value ) use ( $secret_option ) {
+						return lf_sanitize_secret_setting( $value, $secret_option );
+					},
+				)
+			);
+		}
 		register_setting(
 			'lf_headless_group',
 			'lf_headless_auto_translate',
@@ -129,14 +157,14 @@ function lf_render_settings_page() {
 	$langs        = $has_polylang ? pll_languages_list() : array();
 	?>
 	<div class="wrap">
-		<h1>LF Headless CMS</h1>
-		<p>Configuración de integración entre WordPress y el frontend Next.js.</p>
+		<h1><?php echo esc_html( lf_admin_text( 'LF Headless CMS', 'LF Headless CMS' ) ); ?></h1>
+		<p><?php echo esc_html( lf_admin_text( 'Configuración de integración entre WordPress y el frontend Next.js.', 'Integration settings between WordPress and the Next.js frontend.' ) ); ?></p>
 
 		<div class="notice notice-info inline" style="padding:10px 14px;margin:12px 0;">
-			<strong>Estado del entorno:</strong>
-			WPGraphQL: <?php echo $has_graphql ? '<span style="color:green">Activo</span>' : '<span style="color:#b91c1c">No activo</span>'; ?> ·
-			Polylang: <?php echo $has_polylang ? '<span style="color:green">Activo (' . esc_html( implode( ', ', $langs ) ) . ')</span>' : '<span style="color:#b91c1c">No activo</span>'; ?> ·
-			Endpoint salud: <code><?php echo esc_html( rest_url( 'lf/v1/health' ) ); ?></code>
+			<strong><?php echo esc_html( lf_admin_text( 'Estado del entorno:', 'Environment status:' ) ); ?></strong>
+			WPGraphQL: <?php echo $has_graphql ? '<span style="color:green">' . esc_html( lf_admin_text( 'Activo', 'Active' ) ) . '</span>' : '<span style="color:#b91c1c">' . esc_html( lf_admin_text( 'No activo', 'Inactive' ) ) . '</span>'; ?> ·
+			Polylang: <?php echo $has_polylang ? '<span style="color:green">' . esc_html( lf_admin_text( 'Activo', 'Active' ) ) . ' (' . esc_html( implode( ', ', $langs ) ) . ')</span>' : '<span style="color:#b91c1c">' . esc_html( lf_admin_text( 'No activo', 'Inactive' ) ) . '</span>'; ?> ·
+			<?php echo esc_html( lf_admin_text( 'Endpoint de salud:', 'Health endpoint:' ) ); ?> <code><?php echo esc_html( rest_url( 'lf/v1/health' ) ); ?></code>
 		</div>
 
 		<form method="post" action="options.php">
@@ -146,28 +174,28 @@ function lf_render_settings_page() {
 					<th scope="row"><label for="lf_frontend_url">Frontend URL (Next.js)</label></th>
 					<td>
 						<input name="lf_headless_frontend_url" id="lf_frontend_url" type="url" class="regular-text" value="<?php echo esc_attr( lf_get_setting( 'frontend_url', 'http://localhost:3000' ) ); ?>" />
-						<p class="description">Usada para enviar el webhook de revalidación (ej. <code>http://localhost:3000</code>).</p>
+						<p class="description"><?php echo esc_html( lf_admin_text( 'Se usa para enviar el webhook de revalidación.', 'Used to send the revalidation webhook.' ) ); ?> (ej. <code>http://localhost:3000</code>).</p>
 					</td>
 				</tr>
 				<tr>
 					<th scope="row"><label for="lf_secret">API Secret (<code>X-LF-Secret</code>)</label></th>
 					<td>
-						<input name="lf_headless_secret" id="lf_secret" type="text" class="regular-text code" value="<?php echo esc_attr( lf_get_setting( 'secret' ) ); ?>" />
-						<p class="description">Debe coincidir con <code>WP_API_SECRET</code> en el <code>.env.local</code> de Next.js.</p>
+						<input name="lf_headless_secret" id="lf_secret" type="password" class="regular-text code" value="" autocomplete="new-password" />
+						<p class="description"><?php echo esc_html( lf_admin_text( 'Debe coincidir con WP_API_SECRET en el entorno de Next.js. Déjelo vacío para conservar el secreto actual.', 'Must match WP_API_SECRET in the Next.js environment. Leave blank to keep the current secret.' ) ); ?></p>
 					</td>
 				</tr>
 				<tr>
 					<th scope="row"><label for="lf_rev_secret">Revalidate Secret</label></th>
 					<td>
-						<input name="lf_headless_revalidate_secret" id="lf_rev_secret" type="text" class="regular-text code" value="<?php echo esc_attr( lf_get_setting( 'revalidate_secret' ) ); ?>" />
-						<p class="description">Debe coincidir con <code>WP_REVALIDATE_SECRET</code> en Next.js.</p>
+						<input name="lf_headless_revalidate_secret" id="lf_rev_secret" type="password" class="regular-text code" value="" autocomplete="new-password" />
+						<p class="description"><?php echo esc_html( lf_admin_text( 'Debe coincidir con WP_REVALIDATE_SECRET en Next.js. Déjelo vacío para conservar el secreto actual.', 'Must match WP_REVALIDATE_SECRET in Next.js. Leave blank to keep the current secret.' ) ); ?></p>
 					</td>
 				</tr>
 				<tr>
 					<th scope="row"><label for="lf_preview_secret">Preview Secret (Draft Mode)</label></th>
 					<td>
-						<input name="lf_headless_preview_secret" id="lf_preview_secret" type="text" class="regular-text code" value="<?php echo esc_attr( lf_get_setting( 'preview_secret' ) ); ?>" />
-						<p class="description">Debe coincidir con <code>WP_PREVIEW_SECRET</code> en Next.js para usar Vista Previa.</p>
+						<input name="lf_headless_preview_secret" id="lf_preview_secret" type="password" class="regular-text code" value="" autocomplete="new-password" />
+						<p class="description"><?php echo esc_html( lf_admin_text( 'Debe coincidir con WP_PREVIEW_SECRET en Next.js. Déjelo vacío para conservar el secreto actual.', 'Must match WP_PREVIEW_SECRET in Next.js. Leave blank to keep the current secret.' ) ); ?></p>
 					</td>
 				</tr>
 				<tr>
@@ -175,19 +203,19 @@ function lf_render_settings_page() {
 					<td>
 						<label>
 							<input name="lf_headless_auto_translate" type="checkbox" value="1" <?php checked( lf_get_setting( 'auto_translate', '1' ), '1' ); ?> />
-							Traducir automáticamente entradas al publicar cuando falte su par en Polylang
+							<?php echo esc_html( lf_admin_text( 'Traducir entradas automáticamente al publicar cuando falte su equivalente en Polylang.', 'Automatically translate posts on publish when the Polylang counterpart is missing.' ) ); ?>
 						</label>
 					</td>
 				</tr>
 				<tr>
 					<th scope="row"><label for="lf_mymemory_key">MyMemory API Key (opcional)</label></th>
 					<td>
-						<input name="lf_headless_mymemory_key" id="lf_mymemory_key" type="text" class="regular-text code" value="<?php echo esc_attr( lf_get_setting( 'mymemory_key' ) ); ?>" />
-						<p class="description">Opcional: sube el límite diario gratuito de MyMemory de ~1K a 10K palabras/día.</p>
+						<input name="lf_headless_mymemory_key" id="lf_mymemory_key" type="password" class="regular-text code" value="" autocomplete="new-password" />
+						<p class="description"><?php echo esc_html( lf_admin_text( 'Opcional. Déjelo vacío para conservar la clave guardada.', 'Optional. Leave blank to keep the saved key.' ) ); ?></p>
 					</td>
 				</tr>
 			</table>
-			<?php submit_button( 'Guardar configuración' ); ?>
+			<?php submit_button( lf_admin_text( 'Guardar configuración', 'Save settings' ) ); ?>
 		</form>
 	</div>
 	<?php

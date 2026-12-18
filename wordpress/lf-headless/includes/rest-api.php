@@ -17,10 +17,56 @@ function lf_verify_secret_header( WP_REST_Request $request ): bool {
 }
 
 function lf_verify_admin_or_secret( WP_REST_Request $request ): bool {
-	if ( current_user_can( 'edit_posts' ) ) {
+	if ( current_user_can( 'manage_options' ) ) {
 		return true;
 	}
 	return lf_verify_secret_header( $request );
+}
+
+function lf_migratable_post_types(): array {
+	return array( 'post', 'page', 'lf_service', 'lf_team', 'lf_resource' );
+}
+
+function lf_migratable_taxonomies(): array {
+	return array( 'category', 'article_type' );
+}
+
+function lf_validate_translation_map( $map, string $entity_type, string $taxonomy = '', ?WP_REST_Request $request = null ) {
+	if ( ! is_array( $map ) || 2 !== count( $map ) || array_diff( array_keys( $map ), array( 'es', 'en' ) ) ) {
+		return new WP_Error( 'invalid_map', 'Se requieren exactamente las traducciones es y en.', array( 'status' => 400 ) );
+	}
+
+	$clean = array();
+	foreach ( array( 'es', 'en' ) as $language ) {
+		$id = filter_var( $map[ $language ] ?? null, FILTER_VALIDATE_INT );
+		if ( false === $id || $id < 1 ) {
+			return new WP_Error( 'invalid_translation_id', 'Cada traducción requiere un identificador válido.', array( 'status' => 400 ) );
+		}
+
+		if ( 'post' === $entity_type ) {
+			$post = get_post( $id );
+			if ( ! $post || ! in_array( $post->post_type, lf_migratable_post_types(), true ) ) {
+				return new WP_Error( 'invalid_translation_post', 'La entrada no pertenece a un tipo editorial permitido.', array( 'status' => 400 ) );
+			}
+			$trusted_secret = $request instanceof WP_REST_Request && lf_verify_secret_header( $request );
+			if ( ! $trusted_secret && ! current_user_can( 'edit_post', $id ) ) {
+				return new WP_Error( 'forbidden_translation_post', 'No tiene permiso para editar esta entrada.', array( 'status' => 403 ) );
+			}
+		} else {
+			$term = get_term( $id, $taxonomy );
+			if ( ! $term || is_wp_error( $term ) || $taxonomy !== $term->taxonomy ) {
+				return new WP_Error( 'invalid_translation_term', 'El término no pertenece a la taxonomía permitida.', array( 'status' => 400 ) );
+			}
+			$trusted_secret = $request instanceof WP_REST_Request && lf_verify_secret_header( $request );
+			if ( ! $trusted_secret && ! current_user_can( 'edit_term', $id ) ) {
+				return new WP_Error( 'forbidden_translation_term', 'No tiene permiso para editar este término.', array( 'status' => 403 ) );
+			}
+		}
+
+		$clean[ $language ] = (int) $id;
+	}
+
+	return $clean;
 }
 
 add_action(
@@ -112,7 +158,10 @@ add_action(
 				'callback'            => function ( WP_REST_Request $request ) {
 					$post_type = sanitize_key( (string) $request->get_param( 'post_type' ) );
 					$slug      = sanitize_title( (string) $request->get_param( 'slug' ) );
-					if ( '' === $post_type || '' === $slug ) {
+					if ( ! in_array( $post_type, lf_migratable_post_types(), true ) ) {
+						return new WP_Error( 'invalid_post_type', 'Tipo de contenido no permitido.', array( 'status' => 400 ) );
+					}
+					if ( '' === $slug ) {
 						return rest_ensure_response( array( 'id' => 0 ) );
 					}
 					$posts = get_posts(
@@ -139,7 +188,10 @@ add_action(
 				'callback'            => function ( WP_REST_Request $request ) {
 					$taxonomy = sanitize_key( (string) $request->get_param( 'taxonomy' ) );
 					$slug     = sanitize_title( (string) $request->get_param( 'slug' ) );
-					if ( '' === $taxonomy || '' === $slug ) {
+					if ( ! in_array( $taxonomy, lf_migratable_taxonomies(), true ) || ! taxonomy_exists( $taxonomy ) ) {
+						return new WP_Error( 'invalid_taxonomy', 'Taxonomía no permitida.', array( 'status' => 400 ) );
+					}
+					if ( '' === $slug ) {
 						return rest_ensure_response( array( 'id' => 0 ) );
 					}
 					$terms = get_terms(
@@ -202,7 +254,7 @@ function lf_rest_save_contact( WP_REST_Request $request ) {
 	$message = sanitize_textarea_field( $params['message'] ?? '' );
 	$locale  = sanitize_key( $params['locale'] ?? 'es' );
 
-	if ( '' === $name || ! is_email( $email ) || '' === $message ) {
+	if ( '' === $name || ! is_email( $email ) || '' === $message || ! in_array( $locale, array( 'es', 'en' ), true ) ) {
 		return new WP_Error( 'invalid_payload', 'Faltan campos obligatorios.', array( 'status' => 400 ) );
 	}
 
@@ -240,7 +292,7 @@ function lf_rest_save_subscriber( WP_REST_Request $request ) {
 	$email  = sanitize_email( $params['email'] ?? '' );
 	$locale = sanitize_key( $params['locale'] ?? 'es' );
 
-	if ( ! is_email( $email ) ) {
+	if ( ! is_email( $email ) || ! in_array( $locale, array( 'es', 'en' ), true ) ) {
 		return new WP_Error( 'invalid_email', 'Correo electrónico inválido.', array( 'status' => 400 ) );
 	}
 
@@ -303,14 +355,13 @@ function lf_rest_polylang_link_posts( WP_REST_Request $request ) {
 		return new WP_Error( 'invalid_map', 'Mapa de traducciones vacío.', array( 'status' => 400 ) );
 	}
 
-	$clean = array();
-	foreach ( $map as $lang => $post_id ) {
-		$lang_key = sanitize_key( $lang );
-		$pid      = (int) $post_id;
-		if ( $pid > 0 && '' !== $lang_key ) {
-			pll_set_post_language( $pid, $lang_key );
-			$clean[ $lang_key ] = $pid;
-		}
+	$clean = lf_validate_translation_map( $map, 'post', '', $request );
+	if ( is_wp_error( $clean ) ) {
+		return $clean;
+	}
+
+	foreach ( $clean as $lang_key => $pid ) {
+		pll_set_post_language( $pid, $lang_key );
 	}
 
 	if ( count( $clean ) > 1 ) {
@@ -328,15 +379,17 @@ function lf_rest_polylang_link_terms( WP_REST_Request $request ) {
 	$params   = $request->get_json_params();
 	$taxonomy = sanitize_key( $params['taxonomy'] ?? 'category' );
 	$map      = $params['translations'] ?? array();
+	if ( ! in_array( $taxonomy, lf_migratable_taxonomies(), true ) || ! taxonomy_exists( $taxonomy ) ) {
+		return new WP_Error( 'invalid_taxonomy', 'Taxonomía no permitida.', array( 'status' => 400 ) );
+	}
 
-	$clean = array();
-	foreach ( $map as $lang => $term_id ) {
-		$lang_key = sanitize_key( $lang );
-		$tid      = (int) $term_id;
-		if ( $tid > 0 && '' !== $lang_key ) {
-			pll_set_term_language( $tid, $lang_key );
-			$clean[ $lang_key ] = $tid;
-		}
+	$clean = lf_validate_translation_map( $map, 'term', $taxonomy, $request );
+	if ( is_wp_error( $clean ) ) {
+		return $clean;
+	}
+
+	foreach ( $clean as $lang_key => $tid ) {
+		pll_set_term_language( $tid, $lang_key );
 	}
 
 	if ( count( $clean ) > 1 ) {

@@ -3,8 +3,11 @@ import {
   normalizeLocale,
   toWpLanguageEnum,
   wpQuery,
+  WpClientError,
+  type WpClientErrorCode,
   type WpLocale,
 } from './wordpress';
+import pageDataContract from '../wordpress/lf-headless/contracts/page-data-v1.json';
 
 export type WpPageKey =
   | 'home'
@@ -18,6 +21,14 @@ export type WpPageKey =
   | 'donar'
   | 'privacidad'
   | 'terminos';
+
+export type WpPageDataStatus =
+  | 'unconfigured'
+  | 'available'
+  | 'empty'
+  | 'retired'
+  | 'invalid'
+  | 'connection_error';
 
 export interface ServiceItem {
   id: number;
@@ -50,6 +61,7 @@ interface WpPageNode {
   content: string | null;
   lfPageKey: string | null;
   lfPageData: string | null;
+  lfPageDataVersion: number | null;
 }
 
 interface WpServiceNode {
@@ -89,6 +101,7 @@ const PAGES_QUERY = `
         content
         lfPageKey
         lfPageData
+        lfPageDataVersion
       }
     }
   }
@@ -181,9 +194,15 @@ async function loadMessagesBundle(locale: WpLocale): Promise<Record<string, unkn
   return (await import(`@/messages/${locale}.json`)).default as Record<string, unknown>;
 }
 
-async function fetchWpPagesMap(locale: WpLocale): Promise<Map<string, WpPageNode>> {
+interface WpPageFetchResult {
+  pages: Map<string, WpPageNode>;
+  status: 'available' | 'empty' | 'unconfigured' | 'connection_error' | 'invalid';
+  error?: WpClientErrorCode;
+}
+
+async function fetchWpPagesMap(locale: WpLocale): Promise<WpPageFetchResult> {
   const map = new Map<string, WpPageNode>();
-  if (!isWordPressConfigured()) return map;
+  if (!isWordPressConfigured()) return { pages: map, status: 'unconfigured' };
 
   try {
     const data = await wpQuery<{ pages?: { nodes?: WpPageNode[] } }>(
@@ -191,38 +210,71 @@ async function fetchWpPagesMap(locale: WpLocale): Promise<Map<string, WpPageNode
       { language: toWpLanguageEnum(locale) },
       { tags: ['wp-pages', `wp-pages-${locale}`] },
     );
-    for (const node of data.pages?.nodes ?? []) {
+    const nodes = data.pages?.nodes;
+    if (!Array.isArray(nodes)) {
+      return { pages: map, status: 'invalid', error: 'missing_data' };
+    }
+
+    for (const node of nodes) {
       const key = node.lfPageKey?.trim();
       if (key) {
         map.set(key, node);
       }
     }
-  } catch (err) {
-    console.warn('[wp] Failed to fetch pages, using fallback:', err instanceof Error ? err.message : err);
+    return { pages: map, status: nodes.length > 0 ? 'available' : 'empty' };
+  } catch (error) {
+    const code = error instanceof WpClientError ? error.code : 'network_error';
+    console.warn('[wp] Failed to fetch pages, using fallback:', code);
+    return { pages: map, status: 'connection_error', error: code };
   }
-
-  return map;
 }
 
 export async function getWpPageData<T extends Record<string, unknown>>(
   locale: string,
   pageKey: WpPageKey,
   fallback: T,
-): Promise<T & { wpContentHtml: string | null; wpTitle: string | null }> {
+): Promise<
+  T & {
+    wpContentHtml: string | null;
+    wpTitle: string | null;
+    wpStatus: WpPageDataStatus;
+    wpDataVersion: number | null;
+    wpError?: WpClientErrorCode;
+  }
+> {
   const safeLocale = normalizeLocale(locale);
-  const map = await fetchWpPagesMap(safeLocale);
-  const node = map.get(pageKey);
+  const fetched = await fetchWpPagesMap(safeLocale);
+  const node = fetched.pages.get(pageKey);
 
   let parsed: Record<string, unknown> = {};
+  let pageStatus: WpPageDataStatus = fetched.status;
+  let pageError = fetched.error;
   if (node?.lfPageData) {
     try {
       const raw = JSON.parse(node.lfPageData) as unknown;
-      if (isPlainObject(raw)) {
+      const allowedSections = pageDataContract.pages[pageKey] as readonly string[];
+      const hasUnknownSection = isPlainObject(raw) && Object.keys(raw).some((section) => !allowedSections.includes(section));
+
+      if (
+        isPlainObject(raw) &&
+        !hasUnknownSection &&
+        node.lfPageDataVersion === pageDataContract.version
+      ) {
         parsed = raw;
+        pageStatus = Object.keys(raw).length > 0 ? 'available' : 'empty';
+      } else {
+        pageStatus = 'invalid';
+        pageError = 'invalid_data';
       }
     } catch {
       parsed = {};
+      pageStatus = 'invalid';
+      pageError = 'invalid_json';
     }
+  } else if (node) {
+    pageStatus = 'empty';
+  } else if ('available' === fetched.status || 'empty' === fetched.status) {
+    pageStatus = 'retired';
   }
 
   const merged = mergeDeep(fallback, parsed);
@@ -230,6 +282,9 @@ export async function getWpPageData<T extends Record<string, unknown>>(
     ...merged,
     wpContentHtml: node?.content?.trim() || null,
     wpTitle: node?.title?.trim() || null,
+    wpStatus: pageStatus,
+    wpDataVersion: node?.lfPageDataVersion ?? null,
+    ...(pageError ? { wpError: pageError } : {}),
   };
 }
 

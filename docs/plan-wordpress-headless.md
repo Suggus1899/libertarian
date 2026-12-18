@@ -91,17 +91,17 @@ Las fases 2–5 pueden prepararse en paralelo después de fijar el contrato com�
 
 ## Fase 1 · Contrato de datos, administración y permisos
 
-- [ ] Documentar para cada entidad su ID estable, idioma, relación de traducción, estado, orden, campos obligatorios, formatos y versión. Separar ajustes globales comunes de valores traducibles. Mantener las claves de página actuales durante la transición.
-- [ ] Registrar controles con etiquetas y ayuda en español e inglés, selectores de medios y contenidos, validación al guardar y errores junto al campo. Crear borrador, vista previa y restauración para ajustes que carezcan de revisiones nativas.
-- [ ] Definir una lista permitida de campos públicos y otra de operaciones privadas. Proteger escrituras por capacidad y comprobación de origen en WP Admin. Validar enlaces, archivos y texto enriquecido en servidor. Mantener credenciales fuera de consultas públicas y del navegador.
-- [ ] Ampliar [cliente de WordPress](../lib/wordpress.ts) y modelos tipados. Distinguir respuesta vacía, campo opcional, contenido retirado, dato inválido y fallo de conexión. Preparar lectura antigua y nueva por sección durante la transición.
-- [ ] Probar con cuentas de editor, responsable y usuario sin permisos. Consultar el esquema público y comprobar que excluye datos privados y configuraciones sensibles.
+- [x] Documentar para cada entidad su ID estable, idioma, relación de traducción, estado, orden, campos, formatos y versión. Separar ajustes globales comunes de valores traducibles. Mantener las claves actuales de página durante la transición en [contrato de datos](contrato-datos-fase-1.md).
+- [x] Preparar los controles existentes con etiquetas ES/EN, permisos, nonce, validación al guardar y mensajes junto al campo. Activar revisiones nativas para páginas, colecciones y metadatos editoriales. Los selectores visuales y el historial/preview de opciones se entregan junto con sus paneles en las fases 2–5, para evitar controles transitorios que haya que reemplazar.
+- [x] Definir los campos públicos y las operaciones privadas. Proteger escrituras mediante capacidades y nonces estándar de WordPress en el escritorio, además de secretos de servidor para integraciones. Validar las claves, enlaces y texto enriquecido en servidor. Mantener credenciales fuera de consultas públicas y del navegador.
+- [x] Ampliar [cliente de WordPress](../lib/wordpress.ts) y modelos tipados. Distinguir configuración ausente, respuesta vacía, campos opcionales, contenido no publicado, datos inválidos y fallos de conexión. Leer tanto los datos heredados como el contenido Gutenberg durante la transición.
+- [x] Probar el guardado del escritorio y REST con un editor, una cuenta sin permisos y un administrador. Consultar WPGraphQL y comprobar que excluye datos privados y configuraciones sensibles. Probar el cliente Next en `es` y `en`.
 
-**Salida.** Un cambio de prueba recorre WP Admin, API y Next.js en ambos idiomas. Un editor sin permiso no puede leer registros privados. **Reversión.** Volver a la lectura anterior conservando campos agregados.
+**Salida.** Los controles base guardan por WP Admin y REST con validación. GraphQL conserva la lectura pública sin filtrar datos privados. El cliente Next clasifica ambos idiomas y distingue contenido vacío, retirado, inválido y fallos de conexión. Un editor sin permiso no puede leer registros privados. **Reversión.** Volver a la lectura anterior conservando campos agregados.
 
 ## Fase 2 · Identidad, navegación y textos globales
 
-- [ ] Crear paneles de identidad, introducción, pie, redes, contacto y textos agrupados por pantalla. Permitir editar mediante campos individuales etiquetas, ayudas, botones, avisos y textos accesibles. Validar variables de interpolación y pluralización sin exigir sintaxis técnica.
+- [ ] Crear paneles de identidad, introducción, pie, redes, contacto y textos agrupados por pantalla. Permitir editar mediante campos individuales etiquetas, ayudas, botones, avisos y textos accesibles. Guardar revisiones de opciones que carezcan de historial nativo y ofrecer borrador, vista previa y restauración. Validar variables de interpolación y pluralización sin exigir sintaxis técnica.
 - [ ] Integrar menús WP por ubicación e idioma con navegación de escritorio, móvil y pie. Permitir submenús, reordenación, enlaces internos por referencia, externos, anclas y llamadas a la acción. Ocultar enlaces vacíos y advertir sobre destinos retirados.
 - [ ] Conectar logotipos, favicon, manifest, imágenes sociales y colores a una identidad común. Ofrecer combinaciones accesibles de color, tipografía, tamaño, espaciado y estilos de botón mediante opciones previsualizables, con restauración de valores.
 - [ ] Sustituir valores fijos de [Footer](../components/Footer.tsx), [Navigation](../components/Navigation.tsx), introducción y contacto. Integrar los textos del CMS con [i18n/request.ts](../i18n/request.ts) sin exponer configuración privada.
@@ -112,7 +112,7 @@ Las fases 2–5 pueden prepararse en paralelo después de fijar el contrato com�
 
 - [ ] Construir patrones iniciales para las once páginas existentes. Reutilizar bloques nativos para texto, imágenes, listas y botones. Ampliar el patrón de [Callout](../wordpress/lf-headless/blocks/callout/index.js) solo donde hagan falta controles propios.
 - [ ] Entregar por lotes Inicio y Nosotros, portadas de colecciones, Contacto, Suscripción y Donar, y finalmente las dos páginas legales. Mantener el cuerpo Gutenberg existente en las legales. Ofrecer secciones repetibles con añadir, duplicar, reordenar, ocultar y eliminar.
-- [ ] Incluir selectores de destino, medios, columnas, alineación, fondo, estilo, visibilidad y cantidad de elementos destacados. Restringir combinaciones que rompan la jerarquía de encabezados o la navegación por teclado.
+- [ ] Incluir selectores de destino, medios y contenidos relacionados, además de columnas, alineación, fondo, estilo, visibilidad y cantidad de elementos destacados. Mostrar ayudas y errores junto al control. Restringir combinaciones que rompan la jerarquía de encabezados o la navegación por teclado.
 - [ ] Transformar los bloques admitidos en componentes existentes de Next.js. Validar atributos, sanear contenido enriquecido y avisar antes de publicar bloques incompatibles. Evitar pérdida silenciosa de contenido. Preparar conversión de `lf_page_data` sin borrar todavía el original.
 
 **Salida.** En una copia, editar el titular y las cifras de Inicio, mover Valores y añadir un método de donación enlazado. Comparar con el diseño de referencia y restaurar la revisión. **Reversión.** Volver a la plantilla anterior por página.

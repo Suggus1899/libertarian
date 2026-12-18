@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "locales": ["es", "en"],
+  "pages": {
+    "home": ["metadata", "hero", "features", "about", "cta"],
+    "nosotros": ["aboutPage", "values"],
+    "servicios": ["servicesPage", "servicesHeader"],
+    "ensayos": ["essaysPage", "essaysSection"],
+    "contacto": ["contactPage"],
+    "equipo": ["teamPage"],
+    "recursos": ["resourcesPage", "labels"],
+    "suscribirse": ["subscribePage"],
+    "donar": ["donatePage"],
+    "privacidad": ["privacyPage"],
+    "terminos": ["termsPage"]
+  }
+}

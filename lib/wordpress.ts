@@ -1,6 +1,30 @@
 export type WpLocale = 'es' | 'en';
 export type WpLanguageEnum = 'ES' | 'EN';
 
+export type WpClientErrorCode =
+  | 'not_configured'
+  | 'network_error'
+  | 'http_error'
+  | 'invalid_json'
+  | 'invalid_data'
+  | 'graphql_error'
+  | 'missing_data';
+
+export class WpClientError extends Error {
+  readonly cause?: unknown;
+
+  constructor(
+    readonly code: WpClientErrorCode,
+    message: string,
+    readonly httpStatus?: number,
+    cause?: unknown,
+  ) {
+    super(message);
+    this.name = 'WpClientError';
+    this.cause = cause;
+  }
+}
+
 export interface WpQueryOptions {
   tags?: string[];
   revalidate?: number | false;
@@ -44,7 +68,7 @@ export async function wpQuery<T>(
 ): Promise<T> {
   const endpoint = process.env.WP_GRAPHQL_URL?.trim();
   if (!endpoint) {
-    throw new Error('WP_GRAPHQL_URL is not configured');
+    throw new WpClientError('not_configured', 'WordPress GraphQL is not configured');
   }
 
   const headers: Record<string, string> = {
@@ -70,23 +94,33 @@ export async function wpQuery<T>(
     };
   }
 
-  const res = await fetch(endpoint, fetchInit);
-  if (!res.ok) {
-    throw new Error(`WPGraphQL HTTP ${res.status}`);
+  let res: Response;
+  try {
+    res = await fetch(endpoint, fetchInit);
+  } catch (cause) {
+    throw new WpClientError('network_error', 'WordPress GraphQL could not be reached', undefined, cause);
   }
 
-  const json = (await res.json()) as {
+  if (!res.ok) {
+    throw new WpClientError('http_error', 'WordPress GraphQL returned an HTTP error', res.status);
+  }
+
+  let json: {
     data?: T;
     errors?: Array<{ message?: string }>;
   };
+  try {
+    json = (await res.json()) as typeof json;
+  } catch (cause) {
+    throw new WpClientError('invalid_json', 'WordPress GraphQL returned invalid JSON', undefined, cause);
+  }
 
   if (json.errors?.length) {
-    const msg = json.errors.map((e) => e.message ?? 'Unknown GraphQL error').join('; ');
-    throw new Error(`WPGraphQL error: ${msg}`);
+    throw new WpClientError('graphql_error', 'WordPress GraphQL returned query errors');
   }
 
   if (!json.data) {
-    throw new Error('WPGraphQL response missing data');
+    throw new WpClientError('missing_data', 'WordPress GraphQL response is missing data');
   }
 
   return json.data;
@@ -103,22 +137,30 @@ export async function wpMutateRest<T = Record<string, unknown>>(
   }
 
   const cleanPath = path.startsWith('/') ? path : `/${path}`;
-  const res = await fetch(`${baseUrl}${cleanPath}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-LF-Secret': secret,
-    },
-    body: JSON.stringify(body),
-    cache: 'no-store',
-  });
-
-  if (!res.ok) {
-    const detail = await res.text().catch(() => '');
-    throw new Error(`WP REST ${cleanPath} HTTP ${res.status}: ${detail.slice(0, 200)}`);
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}${cleanPath}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-LF-Secret': secret,
+      },
+      body: JSON.stringify(body),
+      cache: 'no-store',
+    });
+  } catch (cause) {
+    throw new WpClientError('network_error', 'WordPress REST could not be reached', undefined, cause);
   }
 
-  return (await res.json()) as T;
+  if (!res.ok) {
+    throw new WpClientError('http_error', `WordPress REST ${cleanPath} returned an HTTP error`, res.status);
+  }
+
+  try {
+    return (await res.json()) as T;
+  } catch (cause) {
+    throw new WpClientError('invalid_json', `WordPress REST ${cleanPath} returned invalid JSON`, undefined, cause);
+  }
 }
 
 export async function incrementEssayViews(wpId: number): Promise<number | null> {
