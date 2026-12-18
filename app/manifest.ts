@@ -1,18 +1,20 @@
 import type { MetadataRoute } from 'next';
+import { getWpSiteSettings } from '@/lib/wp-site-settings';
 
-export default function manifest(): MetadataRoute.Manifest {
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  const settings = await getWpSiteSettings('es');
   return {
-    name: 'Libertarian Forum',
-    short_name: 'Libertarian Forum',
-    description: 'Laboratorio de ideas libertario. Investigación, análisis y estrategia.',
+    name: settings?.identity.name ?? 'Libertarian Forum',
+    short_name: settings?.identity.shortName ?? 'Libertarian Forum',
+    description: settings?.identity.description ?? 'Laboratorio de ideas libertario. Investigación, análisis y estrategia.',
     start_url: '/',
     display: 'standalone',
     background_color: '#ffffff',
-    theme_color: '#0d0d0d',
+    theme_color: settings?.appearance.accentDark ?? '#0d0d0d',
     icons: [
       {
         src: '/icon',
-        sizes: '32x32',
+        sizes: '192x192',
         type: 'image/png',
       },
     ],

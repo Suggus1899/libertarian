@@ -1,9 +1,11 @@
 import { setRequestLocale } from 'next-intl/server';
 import { Metadata } from 'next';
+import { draftMode } from 'next/headers';
 import { PageHero } from '@/components/PageHero';
 import { ContactForm } from '@/components/ContactForm';
 import { buildAlternates } from '@/lib/seo';
 import { getWpPageData } from '@/lib/wp-pages';
+import { getWpSiteSettings } from '@/lib/wp-site-settings';
 
 type Props = {
   params: Promise<{ locale: string }>;
@@ -42,6 +44,8 @@ export default async function ContactPage({ params }: Props) {
 
   const data = await loadContactPageData(locale);
   const cp = data.contactPage;
+  const settings = await getWpSiteSettings(locale === 'en' ? 'en' : 'es', { preview: (await draftMode()).isEnabled });
+  const contactEmail = settings?.identity.contactEmail ?? 'info@libertarianforum.org';
 
   return (
     <>
@@ -67,13 +71,13 @@ export default async function ContactPage({ params }: Props) {
             </p>
 
             <a
-              href="mailto:info@libertarianforum.org"
+              href={`mailto:${contactEmail}`}
               className="mt-8 flex items-center gap-3 text-sm text-gris-med transition hover:text-negro"
             >
               <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center bg-negro text-[0.8rem] font-bold text-blanco">
                 @
               </span>
-              info@libertarianforum.org
+              {contactEmail}
             </a>
           </div>
 

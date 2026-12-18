@@ -1,20 +1,15 @@
-import localFont from 'next/font/local';
-import { headers } from 'next/headers';
-import { ReactNode } from 'react';
+import { Montserrat } from 'next/font/google';
+import { draftMode, headers } from 'next/headers';
+import { CSSProperties, ReactNode } from 'react';
 import { Metadata } from 'next';
+import { getWpSiteSettings } from '@/lib/wp-site-settings';
 import './globals.css';
 
-const gotham = localFont({
-  src: [
-    { path: './fonts/gotham/Gotham-Light.otf',      weight: '300', style: 'normal' },
-    { path: './fonts/gotham/Gotham-Book.otf',        weight: '400', style: 'normal' },
-    { path: './fonts/gotham/Gotham-BookItalic.otf',  weight: '400', style: 'italic' },
-    { path: './fonts/gotham/Gotham-Medium.otf',      weight: '500', style: 'normal' },
-    { path: './fonts/gotham/Gotham-Bold.otf',        weight: '700', style: 'normal' },
-    { path: './fonts/gotham/Gotham-BoldItalic.otf',  weight: '700', style: 'italic' },
-    { path: './fonts/gotham/Gotham-Black.otf',       weight: '900', style: 'normal' },
-  ],
-  variable: '--font-gotham',
+const montserrat = Montserrat({
+  weight: ['400', '500', '600', '700', '800', '900'],
+  style: ['normal', 'italic'],
+  subsets: ['latin'],
+  variable: '--font-montserrat',
   display: 'swap',
 });
 
@@ -33,9 +28,35 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   // to set <html lang>).
   const headersList = await headers();
   const locale = headersList.get('x-next-intl-locale') ?? 'es';
+  const safeLocale = locale === 'en' ? 'en' : 'es';
+  const settings = await getWpSiteSettings(safeLocale, { preview: (await draftMode()).isEnabled });
+  const appearance = settings?.appearance;
+  const rootStyle = appearance
+    ? ({
+        '--lf-accent-light': appearance.accentLight,
+        '--lf-accent-dark': appearance.accentDark,
+        '--lf-accent-action': appearance.accentDark,
+        '--lf-accent-on-dark': appearance.accentDark,
+        '--spacing': `calc(0.25rem * ${appearance.spacingScale})`,
+        '--lf-button-radius': appearance.buttonStyle === 'pill'
+          ? '9999px'
+          : appearance.buttonStyle === 'rounded'
+            ? '0.5rem'
+            : '0',
+        fontSize: `${appearance.fontScale * 100}%`,
+      } as CSSProperties)
+    : undefined;
+
+  if (rootStyle && appearance?.fontFamily !== 'brand') {
+    Object.assign(rootStyle, {
+        '--font-montserrat': appearance?.fontFamily === 'serif'
+        ? 'ui-serif, Georgia, Cambria, "Times New Roman", serif'
+        : 'ui-sans-serif, system-ui, sans-serif',
+    });
+  }
 
   return (
-    <html lang={locale} data-scroll-behavior="smooth" className={`${gotham.variable} antialiased`} suppressHydrationWarning>
+    <html lang={safeLocale} data-button-style={appearance?.buttonStyle} style={rootStyle} data-scroll-behavior="smooth" className={`${montserrat.variable} antialiased`} suppressHydrationWarning>
       <head>
         {/* Prevents flash of wrong theme on load */}
         <script dangerouslySetInnerHTML={{ __html: `(function(){try{var t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t;}catch(e){}})();` }} />

@@ -8,6 +8,7 @@ interface RevalidatePayload {
   slug?: string;
   locale?: string;
   pageKey?: string;
+  siteSettings?: boolean;
 }
 
 function safeCompare(a: string, b: string): boolean {
@@ -34,7 +35,11 @@ export async function POST(request: Request) {
 
   const tags = new Set<string>(['wp-content']);
 
-  if (body.postType === 'post') {
+  if (body.siteSettings) {
+    tags.add('wp-site-settings');
+    revalidatePath('/es', 'layout');
+    revalidatePath('/en', 'layout');
+  } else if (body.postType === 'post') {
     tags.add('wp-posts');
     tags.add('wp-posts-es');
     tags.add('wp-posts-en');

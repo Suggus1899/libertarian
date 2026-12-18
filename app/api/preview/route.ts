@@ -19,11 +19,16 @@ export async function GET(request: Request) {
   }
 
   const locale = searchParams.get('locale') === 'en' ? 'en' : 'es';
+  const type = searchParams.get('type')?.trim();
   const slug = searchParams.get('slug')?.trim();
   const id = searchParams.get('id')?.trim();
   const target = slug || id;
 
   (await draftMode()).enable();
+
+  if (type === 'site-settings') {
+    redirect(`/${locale}`);
+  }
 
   const segment = locale === 'en' ? 'essays' : 'ensayos';
   const destination = target

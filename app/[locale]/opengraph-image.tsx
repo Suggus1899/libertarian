@@ -1,9 +1,15 @@
 import { ImageResponse } from 'next/og';
+import { getWpSiteSettings } from '@/lib/wp-site-settings';
 
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
-export default function OpengraphImage() {
+export default async function OpengraphImage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale } = await params;
+  const settings = await getWpSiteSettings(locale === 'en' ? 'en' : 'es');
+  const siteName = settings?.identity.name ?? 'Libertarian Forum';
+  const tagline = settings?.identity.tagline ?? 'Think Tank Libertario';
+  const accent = settings?.appearance.accentDark ?? '#d4a017';
   return new ImageResponse(
     (
       <div
@@ -24,11 +30,11 @@ export default function OpengraphImage() {
             fontSize: 22,
             letterSpacing: 8,
             textTransform: 'uppercase',
-            color: '#d4a017',
+          color: accent,
             marginBottom: 24,
           }}
         >
-          Think Tank Libertario
+          {tagline}
         </div>
         <div
           style={{
@@ -40,7 +46,7 @@ export default function OpengraphImage() {
             lineHeight: 1.1,
           }}
         >
-          Libertarian Forum
+          {siteName}
         </div>
       </div>
     ),

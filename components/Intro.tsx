@@ -5,7 +5,6 @@ import { useTranslations } from 'next-intl';
 
 type Phase = 'playing' | 'exiting' | 'done';
 
-const WORDMARK = ['L', 'i', 'b', 'e', 'r', 't', 'a', 'r', 'i', 'a', 'n', ' ', 'F', 'o', 'r', 'u', 'm'];
 const TOTAL_MS = 3400;
 
 function ProgressBar({ totalMs, active }: { totalMs: number; active: boolean }) {
@@ -32,8 +31,9 @@ function ProgressBar({ totalMs, active }: { totalMs: number; active: boolean }) 
   );
 }
 
-export function Intro() {
+export function Intro({ siteName = 'Libertarian Forum', emblemUrl }: { siteName?: string; emblemUrl?: string | null }) {
   const t = useTranslations('intro');
+  const wordmark = Array.from(siteName, (character) => (character === ' ' ? '\u00a0' : character));
   const [visible, setVisible] = useState(false);
   const [phase, setPhase] = useState<Phase>('playing');
 
@@ -114,8 +114,8 @@ export function Intro() {
           <div className="lf-emblem-anim relative">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/images/emblem.png"
-              alt="Emblema de Libertarian Forum: un águila sobre tres pilares dentro de un escudo"
+              src={emblemUrl ?? '/images/emblem.png'}
+              alt=""
               className="relative h-40 w-auto select-none sm:h-48"
               draggable={false}
             />
@@ -134,9 +134,9 @@ export function Intro() {
         <div className="mt-7 flex flex-col items-center">
           <div
             className="font-display text-[2.2rem] font-black uppercase leading-[0.95] sm:text-[2.7rem]"
-            aria-label="Libertarian Forum"
+            aria-label={siteName}
           >
-            {WORDMARK.map((char, i) => (
+            {wordmark.map((char, i) => (
               <span
                 key={i}
                 aria-hidden
@@ -156,7 +156,7 @@ export function Intro() {
             style={{
               color: 'var(--dorado)',
               opacity: 0,
-              animation: `lf-fade-up 0.6s ease ${0.85 + WORDMARK.length * 0.045 + 0.1}s both`,
+              animation: `lf-fade-up 0.6s ease ${0.85 + wordmark.length * 0.045 + 0.1}s both`,
             }}
           >
             {t('tagline')}

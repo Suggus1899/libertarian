@@ -13,7 +13,7 @@
   --color-dorado: var(--dorado);
   --color-dorado-v: var(--dorado-v);
   --color-dorado-p: var(--dorado-p);
-  --font-sans: var(--font-gotham);
+  --font-sans: var(--font-montserrat);
 }
 
 :root {
@@ -25,8 +25,8 @@
   --gris-bg: #f5f5f3;
   --gris-brd: #e0e0dc;
   --blanco: #ffffff;
-  --dorado: #d4a017;
-  --dorado-v: #e8b420;
+  --dorado: var(--lf-accent-light, #d4a017);
+  --dorado-v: var(--lf-accent-light, #e8b420);
   --dorado-p: rgba(212, 160, 23, 0.08);
 }
 
@@ -39,12 +39,17 @@
   --gris-bg: #1a1a18;
   --gris-brd: #2e2e2c;
   --blanco: #0f0f0e;
-  --dorado: #d4a017;
-  --dorado-v: #e8b420;
+  --dorado: var(--lf-accent-dark, #d4a017);
+  --dorado-v: var(--lf-accent-dark, #e8b420);
   --dorado-p: rgba(212, 160, 23, 0.12);
 }
 
 /* Sections intentionally dark in both themes (Footer, FinalCta, PageHero) */
+.section-dark {
+  --dorado: var(--lf-accent-on-dark, #e8b420);
+  --dorado-v: var(--lf-accent-on-dark, #e8b420);
+}
+
 [data-theme="dark"] .section-dark {
   --negro: #0d0d0d;
   --negro-s: #1a1a1a;
@@ -72,8 +77,8 @@ body {
 }
 
 ::selection {
-  background-color: var(--dorado);
-  color: var(--negro);
+	background-color: var(--lf-accent-action, #e8b420);
+	color: #0d0d0d;
 }
 
 /* Typography helpers */
@@ -167,6 +172,7 @@ body {
   min-height: 48px;
   text-decoration: none;
   border: 2px solid transparent;
+  border-radius: var(--lf-button-radius, 0);
   cursor: pointer;
   transition: all 0.3s;
 }
@@ -193,14 +199,18 @@ body {
 }
 
 .btn-g {
-  background: var(--dorado);
-  color: var(--negro);
-  border-color: var(--dorado);
+  background: var(--lf-accent-action, #e8b420);
+  color: #0d0d0d;
+  border-color: var(--lf-accent-action, #e8b420);
 }
 
 .btn-g:hover {
   background: transparent;
   color: var(--dorado);
+}
+
+.btn-contacto {
+  border-radius: var(--lf-button-radius, 0);
 }
 
 .btn-o {

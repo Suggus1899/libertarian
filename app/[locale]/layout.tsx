@@ -3,12 +3,14 @@ import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { ReactNode } from 'react';
 import { Metadata } from 'next';
+import { draftMode } from 'next/headers';
 import { routing, getPathname } from '@/i18n/routing';
 import { Navigation } from '@/components/Navigation';
 import { Footer } from '@/components/Footer';
 import { SkipLink } from '@/components/SkipLink';
 import { Intro } from '@/components/Intro';
 import { buildCanonical } from '@/lib/seo';
+import { getWpSiteSettings } from '@/lib/wp-site-settings';
 
 type Props = {
   params: Promise<{ locale: string }>;
@@ -21,13 +23,17 @@ type Props = {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   const msgs = (await import(`../../messages/${locale}.json`)).default as { metadata: { title: string; description: string } };
+  const settings = await getWpSiteSettings(locale === 'en' ? 'en' : 'es', { preview: (await draftMode()).isEnabled });
+  const siteName = settings?.identity.name || msgs.metadata.title;
+  const description = settings?.identity.description || msgs.metadata.description;
+  const socialImage = settings?.identity.ogImageUrl;
 
   return {
     title: {
-      template: `%s — ${msgs.metadata.title}`,
-      default: msgs.metadata.title,
+      template: `%s — ${siteName}`,
+      default: siteName,
     },
-    description: msgs.metadata.description,
+    description,
     keywords: [
       'libertarianismo',
       'think tank',
@@ -37,9 +43,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       'libertarian forum',
       'libertarianism',
     ],
-    authors: [{ name: 'Libertarian Forum' }],
-    creator: 'Libertarian Forum',
-    publisher: 'Libertarian Forum',
+    authors: [{ name: siteName }],
+    creator: siteName,
+    publisher: siteName,
     metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
     robots: {
       index: true,
@@ -63,13 +69,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     // `images` is intentionally omitted so the file-based
     // app/[locale]/opengraph-image.tsx convention supplies the default image.
     openGraph: {
-      siteName: 'Libertarian Forum',
+      siteName,
       locale: locale === 'es' ? 'es_ES' : 'en_US',
       type: 'website',
       url: buildCanonical(locale, '/'),
+      ...(socialImage ? { images: [socialImage] } : {}),
     },
     twitter: {
       card: 'summary_large_image',
+      ...(socialImage ? { images: [socialImage] } : {}),
     },
   };
 }
@@ -87,23 +95,26 @@ export default async function LocaleLayout({
   }
   setRequestLocale(locale);
 
+  const settings = await getWpSiteSettings(locale === 'en' ? 'en' : 'es', { preview: (await draftMode()).isEnabled });
   const messages = (await import(`../../messages/${locale}.json`)).default;
   const t = await getTranslations({ locale, namespace: 'metadata' });
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000';
+  const siteName = settings?.identity.name || 'Libertarian Forum';
+  const siteDescription = settings?.identity.description || t('description');
 
   const jsonLd = [
     {
       '@context': 'https://schema.org',
       '@type': 'Organization',
-      name: 'Libertarian Forum',
+      name: siteName,
       url: siteUrl,
-      logo: `${siteUrl}/icon`,
-      description: t('description'),
+      logo: settings?.identity.iconUrl || `${siteUrl}/icon`,
+      description: siteDescription,
     },
     {
       '@context': 'https://schema.org',
       '@type': 'WebSite',
-      name: t('title'),
+      name: siteName,
       url: buildCanonical(locale, '/'),
       inLanguage: locale === 'es' ? 'es-ES' : 'en-US',
     },
@@ -115,11 +126,11 @@ export default async function LocaleLayout({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <Intro />
+      <Intro siteName={siteName} emblemUrl={settings?.identity.emblemUrl ?? null} />
       <SkipLink />
-      <Navigation />
+      <Navigation settings={settings} siteName={siteName} />
       <main id="main-content">{children}</main>
-      <Footer />
+      <Footer settings={settings} siteName={siteName} />
     </NextIntlClientProvider>
   );
 }
