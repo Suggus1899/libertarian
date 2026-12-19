@@ -1,3 +1,4 @@
+import { collectionPage, CollectionEmpty, RelatedLinks } from '@/components/Collection';
 import { setRequestLocale } from 'next-intl/server';
 import { Metadata } from 'next';
 import Image from 'next/image';
@@ -9,6 +10,7 @@ import { getWpPageSectionsHtml } from '@/lib/wp-page-content';
 import { getWpPageData, getWpTeam } from '@/lib/wp-pages';
 
 type Props = {
+  searchParams: Promise<{ pagina?: string }>;
   params: Promise<{ locale: string }>;
 };
 
@@ -30,52 +32,34 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function TeamPage({ params }: Props) {
+export default async function TeamPage({ params, searchParams }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
 
-  const [data, members] = await Promise.all([loadTeamPageData(locale), getWpTeam(locale)]);
+  const [data, { items: members, navigation }] = await Promise.all([
+    loadTeamPageData(locale),
+    collectionPage(searchParams, limit => getWpTeam(locale, limit)),
+  ]);
   const visualLayout = getWpPageSectionsHtml(data.wpContentHtml);
-
-  if (visualLayout) {
-    return (
-      <>
-        <WpPageContent html={visualLayout} />
-        <section className="bg-blanco px-6 py-16 lg:px-14">
-          <div className="mx-auto grid max-w-6xl gap-6 md:grid-cols-2">
-            {members.map((member) => (
-              <article key={member.id} className="flex gap-6 border border-gris-brd bg-gris-bg p-6 sm:p-8">
-                <div className="relative flex h-16 w-16 flex-shrink-0 items-center justify-center overflow-hidden bg-negro text-blanco">
-                  {member.photoUrl ? <Image src={member.photoUrl} alt={member.name} fill className="object-cover" /> : <Users className="h-7 w-7" strokeWidth={1.5} />}
-                </div>
-                <div>
-                  <h3 className="font-display text-lg font-bold text-negro">{member.name}</h3>
-                  <span className="mt-1 inline-block font-display text-[0.72rem] font-bold uppercase tracking-[2px] text-dorado">{member.role}</span>
-                  <p className="mt-3 text-sm leading-[1.75] text-gris-med">{member.bio}</p>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      </>
-    );
-  }
 
   return (
     <>
-      <PageHero
-        eyebrowKey="teamPage.eyebrow"
-        titleKey="teamPage.h1"
-        introKey="teamPage.intro"
-        eyebrow={data.teamPage.eyebrow}
-        title={data.teamPage.h1}
-        intro={data.teamPage.intro}
-        bgText="TEAM"
-      />
-      <div className="gold-divider" />
+      {visualLayout ? <WpPageContent html={visualLayout} /> : <>
+        <PageHero
+          eyebrowKey="teamPage.eyebrow"
+          titleKey="teamPage.h1"
+          introKey="teamPage.intro"
+          eyebrow={data.teamPage.eyebrow}
+          title={data.teamPage.h1}
+          intro={data.teamPage.intro}
+          bgText="TEAM"
+        />
+        <div className="gold-divider" />
+      </>}
       <section className="bg-blanco px-6 py-16 lg:px-14">
         <div className="mx-auto max-w-6xl">
           <div className="grid gap-6 md:grid-cols-2">
+            {!members.length && <CollectionEmpty />}
             {members.map((member) => (
               <article
                 key={member.id}
@@ -83,7 +67,7 @@ export default async function TeamPage({ params }: Props) {
               >
                 <div className="relative flex h-16 w-16 flex-shrink-0 items-center justify-center overflow-hidden bg-negro text-blanco">
                   {member.photoUrl ? (
-                    <Image src={member.photoUrl} alt={member.name} fill className="object-cover" />
+                    <Image src={member.photoUrl} alt={member.photoAlt ?? member.name} fill className="object-cover" />
                   ) : (
                     <Users className="h-7 w-7" strokeWidth={1.5} />
                   )}
@@ -98,12 +82,14 @@ export default async function TeamPage({ params }: Props) {
                   <p className="mt-3 text-sm leading-[1.75] text-gris-med">
                     {member.bio}
                   </p>
+                  <RelatedLinks articles={member.related} />
                 </div>
               </article>
             ))}
           </div>
         </div>
       </section>
+      {navigation}
     </>
   );
 }

@@ -36,6 +36,7 @@ function lf_sanitize_secret_setting( $value, string $option_name ): string {
 }
 
 require_once LF_HEADLESS_PATH . 'includes/post-types.php';
+require_once LF_HEADLESS_PATH . 'includes/collections.php';
 require_once LF_HEADLESS_PATH . 'includes/page-patterns.php';
 require_once LF_HEADLESS_PATH . 'includes/rest-api.php';
 require_once LF_HEADLESS_PATH . 'includes/site-settings.php';

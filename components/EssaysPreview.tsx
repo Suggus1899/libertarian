@@ -1,11 +1,12 @@
 'use client';
 
+import { CollectionEmpty } from './Collection';
 import { useTranslations } from 'next-intl';
 import Image from 'next/image';
 import { Link } from '@/i18n/routing';
 import { renderRichInline } from '@/lib/rich-text';
 import { Button } from './Button';
-import type { EssayItem } from '@/lib/essays';
+import type { essayCard } from '@/lib/essays';
 
 export interface EssaysSectionData {
   eyebrow?: string;
@@ -20,7 +21,7 @@ export function EssaysPreview({
   items,
   section,
 }: {
-  items: EssayItem[];
+  items: ReturnType<typeof essayCard>[];
   section?: EssaysSectionData;
 }) {
   const t = useTranslations('essays');
@@ -43,6 +44,7 @@ export function EssaysPreview({
         </div>
 
         <div className="grid gap-6 md:grid-cols-3">
+          {!preview.length && <CollectionEmpty />}
           {preview.map((item, index) => (
             <Link
               key={item.slug}
@@ -54,7 +56,7 @@ export function EssaysPreview({
             >
               {item.featuredImage ? (
                 <div className="relative h-40 w-full overflow-hidden bg-gris-bg">
-                  <Image src={item.featuredImage} alt={item.title} fill className="object-cover" />
+                  <Image src={item.featuredImage} alt={item.imageAlt ?? item.title} fill className="object-cover" />
                 </div>
               ) : (
                 <div className={`h-[3px] ${index % 2 === 0 ? 'bg-dorado' : 'bg-negro'}`} />

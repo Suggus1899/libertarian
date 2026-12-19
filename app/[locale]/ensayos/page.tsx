@@ -1,15 +1,15 @@
 import { setRequestLocale } from 'next-intl/server';
 import { Metadata } from 'next';
-import { Suspense } from 'react';
 import { PageHero } from '@/components/PageHero';
 import { EssaysList } from '@/components/EssaysList';
 import { WpPageContent } from '@/components/WpPageContent';
-import { getEssays } from '@/lib/essays';
+import { getEssayPage, getEssayFacets } from '@/lib/essays';
 import { buildAlternates } from '@/lib/seo';
 import { getWpPageSectionsHtml } from '@/lib/wp-page-content';
 import { getWpPageData } from '@/lib/wp-pages';
 
 type Props = {
+  searchParams: Promise<{ type?: string; autor?: string }>;
   params: Promise<{ locale: string }>;
 };
 
@@ -39,15 +39,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function EssaysPage({ params }: Props) {
+export default async function EssaysPage({ params, searchParams }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
 
-  const [data, items] = await Promise.all([loadEssaysPageData(locale), getEssays(locale)]);
+  const { type, autor } = await searchParams;
+  const initial = {
+    type: type === 'ensayo' || type === 'opinion' ? type : 'all',
+    author: typeof autor === 'string' ? autor : '', category: '', q: '',
+  };
+  const [data, page, facets] = await Promise.all([
+    loadEssaysPageData(locale), getEssayPage(locale, initial, 12, null), getEssayFacets(locale),
+  ]);
+  const list = <EssaysList key={JSON.stringify(initial)} initial={initial} first={page} facets={facets} />;
   const visualLayout = getWpPageSectionsHtml(data.wpContentHtml);
 
   if (visualLayout) {
-    return <><WpPageContent html={visualLayout} /><Suspense fallback={null}><EssaysList items={items} /></Suspense></>;
+    return <><WpPageContent html={visualLayout} />{list}</>;
   }
 
   return (
@@ -62,9 +70,7 @@ export default async function EssaysPage({ params }: Props) {
         bgText="ENSAYOS"
       />
       <div className="gold-divider" />
-      <Suspense fallback={null}>
-        <EssaysList items={items} />
-      </Suspense>
+      {list}
     </>
   );
 }

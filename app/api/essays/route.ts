@@ -1,41 +1,21 @@
 import { NextResponse } from 'next/server';
-import { getEssays } from '@/lib/essays';
+import { getEssayPage } from '@/lib/essays';
 
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
-  const locale = searchParams.get('locale') === 'en' ? 'en' : 'es';
-  const typeFilter = searchParams.get('type');
-  const limitParam = Number(searchParams.get('limit') ?? '50');
-  const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 100) : 50;
-
-  let items = await getEssays(locale);
-
-  if (typeFilter === 'ensayo' || typeFilter === 'opinion') {
-    items = items.filter((item) => item.type === typeFilter);
+  const params = new URL(request.url).searchParams;
+  const locale = params.get('locale') === 'en' ? 'en' : 'es';
+  const type = params.get('type');
+  const limit = Number(params.get('limit') ?? 50);
+  const after = params.get('after');
+  if (!Number.isInteger(limit) || limit < 1 || (after && (after.length > 256 || !/^[\w+=/-]+$/.test(after)))) {
+    return NextResponse.json({ error: 'Invalid pagination' }, { status: 400 });
   }
+  const page = await getEssayPage(locale, {
+    type: type === 'ensayo' || type === 'opinion' ? type : undefined,
+    category: params.get('category') ?? '', author: params.get('autor') ?? '', q: params.get('q') ?? '',
+  }, Math.min(limit, 100), after);
 
-  return NextResponse.json(
-    {
-      locale,
-      count: Math.min(items.length, limit),
-      items: items.slice(0, limit).map((item) => ({
-        slug: item.slug,
-        title: item.title,
-        description: item.description,
-        category: item.category,
-        type: item.type,
-        author: item.author,
-        date: item.date,
-        readingTime: item.readingTime,
-        featuredImage: item.featuredImage,
-        views: item.views ?? 0,
-        publishedAt: item.publishedAt?.toISOString() ?? null,
-      })),
-    },
-    {
-      headers: {
-        'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
-      },
-    },
-  );
+  return NextResponse.json({ locale, count: page.items.length, ...page }, {
+    headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' },
+  });
 }

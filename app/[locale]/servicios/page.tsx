@@ -1,3 +1,4 @@
+import { collectionPage } from '@/components/Collection';
 import { setRequestLocale } from 'next-intl/server';
 import { Metadata } from 'next';
 import { PageHero } from '@/components/PageHero';
@@ -8,6 +9,7 @@ import { getWpPageSectionsHtml } from '@/lib/wp-page-content';
 import { getWpPageData, getWpServices } from '@/lib/wp-pages';
 
 type Props = {
+  searchParams: Promise<{ pagina?: string }>;
   params: Promise<{ locale: string }>;
 };
 
@@ -34,30 +36,32 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function ServicesPage({ params }: Props) {
+export default async function ServicesPage({ params, searchParams }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
 
-  const [data, items] = await Promise.all([loadServicesPageData(locale), getWpServices(locale)]);
+  const [data, { items, navigation }] = await Promise.all([
+    loadServicesPageData(locale),
+    collectionPage(searchParams, limit => getWpServices(locale, limit)),
+  ]);
   const visualLayout = getWpPageSectionsHtml(data.wpContentHtml);
-
-  if (visualLayout) {
-    return <><WpPageContent html={visualLayout} /><ServicesList items={items} requestLabel={data.servicesHeader.request} /></>;
-  }
 
   return (
     <>
-      <PageHero
-        eyebrowKey="servicesPage.eyebrow"
-        titleKey="servicesPage.h1"
-        introKey="servicesPage.intro"
-        eyebrow={data.servicesPage.eyebrow}
-        title={data.servicesPage.h1}
-        intro={data.servicesPage.intro}
-        bgText="STRATEGY"
-      />
-      <div className="gold-divider" />
+      {visualLayout ? <WpPageContent html={visualLayout} /> : <>
+        <PageHero
+          eyebrowKey="servicesPage.eyebrow"
+          titleKey="servicesPage.h1"
+          introKey="servicesPage.intro"
+          eyebrow={data.servicesPage.eyebrow}
+          title={data.servicesPage.h1}
+          intro={data.servicesPage.intro}
+          bgText="STRATEGY"
+        />
+        <div className="gold-divider" />
+      </>}
       <ServicesList items={items} requestLabel={data.servicesHeader.request} />
+      {navigation}
     </>
   );
 }

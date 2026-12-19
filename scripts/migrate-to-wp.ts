@@ -53,7 +53,7 @@ interface MessagesBundle {
   team: Array<{ name: string; role: string; bio: string }>;
   resourcesPage: Record<string, unknown>;
   resources: {
-    items: Array<{ title: string; description: string; format: string; size: string }>;
+    items: Array<{ title: string; description: string; format: string; size: string; fileUrl?: string }>;
     download: string;
     soon: string;
   };
@@ -311,6 +311,15 @@ class WpRestClient {
   }
 }
 
+function resourceMeta(resource: { format: string; size: string; fileUrl?: string }) {
+  const url = resource.fileUrl?.trim();
+  return {
+    lf_format: resource.format,
+    lf_size: resource.size,
+    ...(url && /^https?:\/\//i.test(url) && URL.canParse(url) ? { lf_file_url: url } : {}),
+  };
+}
+
 async function main() {
   loadEnvLocal();
 
@@ -521,7 +530,7 @@ async function main() {
       menu_order: idx + 1,
       content: paragraphsToGutenberg([resEs.description]),
       lf_lang: 'es',
-      meta: { lf_format: resEs.format, lf_size: resEs.size, lf_file_url: '' },
+      meta: resourceMeta(resEs),
     });
 
     if (resEn) {
@@ -532,7 +541,7 @@ async function main() {
         menu_order: idx + 1,
         content: paragraphsToGutenberg([resEn.description]),
         lf_lang: 'en',
-        meta: { lf_format: resEn.format, lf_size: resEn.size, lf_file_url: '' },
+        meta: resourceMeta(resEn),
       });
       await wp.linkPosts(idEs, idEn);
       console.log(`  [lf_resource] ${resEs.title} -> ES #${idEs} <-> EN #${idEn}`);

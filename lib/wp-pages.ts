@@ -1,3 +1,4 @@
+import { publicEdges, type PublicNode, type RelatedArticle } from './wp-connection';
 import {
   isWordPressConfigured,
   normalizeLocale,
@@ -31,6 +32,7 @@ export type WpPageDataStatus =
   | 'connection_error';
 
 export interface ServiceItem {
+  related?: RelatedArticle[];
   id: number;
   num: string;
   title: string;
@@ -38,14 +40,17 @@ export interface ServiceItem {
 }
 
 export interface TeamMemberItem {
+  related?: RelatedArticle[];
   id: number;
   name: string;
   role: string;
   bio: string;
   photoUrl: string | null;
+  photoAlt?: string;
 }
 
 export interface ResourceItem {
+  related?: RelatedArticle[];
   id: number;
   title: string;
   description: string;
@@ -65,25 +70,22 @@ interface WpPageNode {
   lfPageDataVersion: number | null;
 }
 
-interface WpServiceNode {
-  databaseId: number;
+interface WpServiceNode extends PublicNode {
   title: string | null;
   content: string | null;
   serviceNum: string | null;
   menuOrder: number | null;
 }
 
-interface WpTeamNode {
-  databaseId: number;
+interface WpTeamNode extends PublicNode {
   title: string | null;
   content: string | null;
   memberRole: string | null;
   menuOrder: number | null;
-  featuredImage?: { node?: { sourceUrl?: string | null } | null } | null;
+  featuredImage?: { node?: { sourceUrl?: string | null; altText?: string | null } | null } | null;
 }
 
-interface WpResourceNode {
-  databaseId: number;
+interface WpResourceNode extends PublicNode {
   title: string | null;
   content: string | null;
   resourceFormat: string | null;
@@ -110,50 +112,56 @@ const PAGES_QUERY = `
 `;
 
 const SERVICES_QUERY = `
-  query GetWpServices($language: LanguageCodeFilterEnum!) {
-    lfServices(first: 50, where: { language: $language, status: PUBLISH, orderby: { field: MENU_ORDER, order: ASC } }) {
-      nodes {
-        databaseId
+  query GetWpServices($language: LanguageCodeFilterEnum!, $after: String) {
+    lfServices(first: 50, after: $after, where: { language: $language, status: PUBLISH, orderby: { field: MENU_ORDER, order: ASC } }) {
+      pageInfo { hasNextPage endCursor }
+      edges { cursor node {
+        databaseId status lfVisible language { slug }
+        lfRelated { databaseId slug title }
         title
         content
         serviceNum
         menuOrder
-      }
+      } }
     }
   }
 `;
 
 const TEAM_QUERY = `
-  query GetWpTeam($language: LanguageCodeFilterEnum!) {
-    lfTeamMembers(first: 50, where: { language: $language, status: PUBLISH, orderby: { field: MENU_ORDER, order: ASC } }) {
-      nodes {
-        databaseId
+  query GetWpTeam($language: LanguageCodeFilterEnum!, $after: String) {
+    lfTeamMembers(first: 50, after: $after, where: { language: $language, status: PUBLISH, orderby: { field: MENU_ORDER, order: ASC } }) {
+      pageInfo { hasNextPage endCursor }
+      edges { cursor node {
+        databaseId status lfVisible language { slug }
+        lfRelated { databaseId slug title }
         title
         content
         memberRole
         menuOrder
         featuredImage {
           node {
-            sourceUrl
+            sourceUrl altText
           }
         }
-      }
+      } }
     }
   }
 `;
 
 const RESOURCES_QUERY = `
-  query GetWpResources($language: LanguageCodeFilterEnum!) {
-    lfResources(first: 50, where: { language: $language, status: PUBLISH, orderby: { field: MENU_ORDER, order: ASC } }) {
-      nodes {
-        databaseId
+  query GetWpResources($language: LanguageCodeFilterEnum!, $after: String) {
+    lfResources(first: 50, after: $after, where: { language: $language, status: PUBLISH, orderby: { field: MENU_ORDER, order: ASC } }) {
+      pageInfo { hasNextPage endCursor }
+      edges { cursor node {
+        databaseId status lfVisible language { slug }
+        lfRelated { databaseId slug title }
         title
         content
         resourceFormat
         resourceSize
         resourceFileUrl
         menuOrder
-      }
+      } }
     }
   }
 `;
@@ -290,30 +298,30 @@ export async function getWpPageData<T extends Record<string, unknown>>(
   };
 }
 
-export async function getWpServices(locale: string): Promise<ServiceItem[]> {
+async function collection<T extends PublicNode>(
+  query: string, field: string, tag: string, locale: WpLocale, limit: number,
+) {
+  const nodes: T[] = [];
+  const tags = ['wp-pages', 'wp-' + tag, 'wp-' + tag + '-' + locale, 'wp-posts'];
+  for await (const { node } of publicEdges<T>(query, field, locale, tags)) {
+    nodes.push(node);
+    if (nodes.length >= limit) break;
+  }
+  return nodes;
+}
+
+export async function getWpServices(locale: string, limit = Infinity): Promise<ServiceItem[]> {
   const safeLocale = normalizeLocale(locale);
 
   if (isWordPressConfigured()) {
-    try {
-      const data = await wpQuery<{ lfServices?: { nodes?: WpServiceNode[] } }>(
-        SERVICES_QUERY,
-        { language: toWpLanguageEnum(safeLocale) },
-        { tags: ['wp-pages', 'wp-services', `wp-services-${safeLocale}`] },
-      );
-      const nodes = data.lfServices?.nodes ?? [];
-      if (nodes.length > 0) {
-        return [...nodes]
-          .sort((a, b) => (a.menuOrder ?? 0) - (b.menuOrder ?? 0))
-          .map((node, idx) => ({
-            id: node.databaseId,
-            num: node.serviceNum?.trim() || String(idx + 1).padStart(2, '0'),
-            title: node.title?.trim() || '',
-            description: stripHtml(node.content ?? ''),
-          }));
-      }
-    } catch (err) {
-      console.warn('[wp] Failed to fetch services, using fallback:', err instanceof Error ? err.message : err);
-    }
+    const nodes = await collection<WpServiceNode>(SERVICES_QUERY, 'lfServices', 'services', safeLocale, limit);
+    return nodes.map((node, idx) => ({
+      id: node.databaseId,
+      related: node.lfRelated,
+      num: node.serviceNum?.trim() || String(idx + 1).padStart(2, '0'),
+      title: node.title?.trim() || '',
+      description: stripHtml(node.content ?? ''),
+    }));
   }
 
   const messages = await loadMessagesBundle(safeLocale);
@@ -327,31 +335,20 @@ export async function getWpServices(locale: string): Promise<ServiceItem[]> {
   }));
 }
 
-export async function getWpTeam(locale: string): Promise<TeamMemberItem[]> {
+export async function getWpTeam(locale: string, limit = Infinity): Promise<TeamMemberItem[]> {
   const safeLocale = normalizeLocale(locale);
 
   if (isWordPressConfigured()) {
-    try {
-      const data = await wpQuery<{ lfTeamMembers?: { nodes?: WpTeamNode[] } }>(
-        TEAM_QUERY,
-        { language: toWpLanguageEnum(safeLocale) },
-        { tags: ['wp-pages', 'wp-team', `wp-team-${safeLocale}`] },
-      );
-      const nodes = data.lfTeamMembers?.nodes ?? [];
-      if (nodes.length > 0) {
-        return [...nodes]
-          .sort((a, b) => (a.menuOrder ?? 0) - (b.menuOrder ?? 0))
-          .map((node) => ({
-            id: node.databaseId,
-            name: node.title?.trim() || '',
-            role: node.memberRole?.trim() || '',
-            bio: stripHtml(node.content ?? ''),
-            photoUrl: node.featuredImage?.node?.sourceUrl ?? null,
-          }));
-      }
-    } catch (err) {
-      console.warn('[wp] Failed to fetch team, using fallback:', err instanceof Error ? err.message : err);
-    }
+    const nodes = await collection<WpTeamNode>(TEAM_QUERY, 'lfTeamMembers', 'team', safeLocale, limit);
+    return nodes.map((node) => ({
+      id: node.databaseId,
+      related: node.lfRelated,
+      name: node.title?.trim() || '',
+      role: node.memberRole?.trim() || '',
+      bio: stripHtml(node.content ?? ''),
+      photoAlt: node.featuredImage?.node?.altText ?? undefined,
+      photoUrl: node.featuredImage?.node?.sourceUrl ?? null,
+    }));
   }
 
   const messages = await loadMessagesBundle(safeLocale);
@@ -365,32 +362,20 @@ export async function getWpTeam(locale: string): Promise<TeamMemberItem[]> {
   }));
 }
 
-export async function getWpResources(locale: string): Promise<ResourceItem[]> {
+export async function getWpResources(locale: string, limit = Infinity): Promise<ResourceItem[]> {
   const safeLocale = normalizeLocale(locale);
 
   if (isWordPressConfigured()) {
-    try {
-      const data = await wpQuery<{ lfResources?: { nodes?: WpResourceNode[] } }>(
-        RESOURCES_QUERY,
-        { language: toWpLanguageEnum(safeLocale) },
-        { tags: ['wp-pages', 'wp-resources', `wp-resources-${safeLocale}`] },
-      );
-      const nodes = data.lfResources?.nodes ?? [];
-      if (nodes.length > 0) {
-        return [...nodes]
-          .sort((a, b) => (a.menuOrder ?? 0) - (b.menuOrder ?? 0))
-          .map((node) => ({
-            id: node.databaseId,
-            title: node.title?.trim() || '',
-            description: stripHtml(node.content ?? ''),
-            format: node.resourceFormat?.trim() || 'PDF',
-            size: node.resourceSize?.trim() || '',
-            fileUrl: node.resourceFileUrl?.trim() || null,
-          }));
-      }
-    } catch (err) {
-      console.warn('[wp] Failed to fetch resources, using fallback:', err instanceof Error ? err.message : err);
-    }
+    const nodes = await collection<WpResourceNode>(RESOURCES_QUERY, 'lfResources', 'resources', safeLocale, limit);
+    return nodes.map((node) => ({
+      id: node.databaseId,
+      related: node.lfRelated,
+      title: node.title?.trim() || '',
+      description: stripHtml(node.content ?? ''),
+      format: node.resourceFormat?.trim() || 'PDF',
+      size: node.resourceSize?.trim() || '',
+      fileUrl: node.resourceFileUrl?.trim() || null,
+    }));
   }
 
   const messages = await loadMessagesBundle(safeLocale);

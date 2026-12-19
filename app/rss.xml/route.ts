@@ -1,3 +1,4 @@
+import { wpQuery, isWordPressConfigured } from '@/lib/wordpress';
 import { getEssays } from '@/lib/essays';
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://libertarianforum.org').replace(/\/$/, '');
@@ -12,7 +13,10 @@ function escapeXml(value: string): string {
 }
 
 export async function GET() {
-  const [esEssays, enEssays] = await Promise.all([getEssays('es'), getEssays('en')]);
+  const limit = isWordPressConfigured()
+    ? (await wpQuery<{ lfRssLimit: number }>('query FeedLimit { lfRssLimit }', {}, { tags: ['wp-posts'] })).lfRssLimit
+    : 10;
+  const [esEssays, enEssays] = await Promise.all([getEssays('es', limit), getEssays('en', limit)]);
 
   const combined = [
     ...esEssays.map((item) => ({
@@ -27,7 +31,7 @@ export async function GET() {
     })),
   ].sort((a, b) => (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0));
 
-  const itemsXml = combined
+  const itemsXml = combined.slice(0, limit)
     .map((item) => {
       const pubDate = (item.publishedAt ?? new Date()).toUTCString();
       return `    <item>

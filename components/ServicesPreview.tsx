@@ -1,5 +1,6 @@
 'use client';
 
+import { CollectionEmpty } from './Collection';
 import { useTranslations } from 'next-intl';
 import { FileText, Megaphone, Target, Search, GraduationCap } from 'lucide-react';
 import { Link } from '@/i18n/routing';
@@ -23,20 +24,12 @@ export function ServicesPreview({
   items,
 }: {
   header?: ServicesHeaderData;
-  items?: ServiceItem[];
+  items: ServiceItem[];
 }) {
   const t = useTranslations('services');
 
-  const fallbackKeys = ['platforms', 'marketing', 'consulting'] as const;
   const featuredCount = Math.min(12, Math.max(1, header?.featuredCount ?? 3));
-  const resolved = (items && (items.length > 0 || header?.featuredIds?.length)
-    ? items.slice(0, featuredCount)
-    : fallbackKeys.slice(0, featuredCount).map((key, idx) => ({
-        id: idx + 1,
-        num: t(`list.${key}.num`),
-        title: t(`list.${key}.title`),
-        description: t(`list.${key}.description`),
-      })));
+  const preview = items.slice(0, featuredCount);
 
   return (
     <section className="bg-blanco px-6 py-24 lg:px-14">
@@ -54,7 +47,8 @@ export function ServicesPreview({
         </div>
 
         <div className="grid gap-5 md:grid-cols-3">
-          {resolved.map((svc, idx) => {
+          {!preview.length && <CollectionEmpty />}
+          {preview.map((svc, idx) => {
             const Icon = ICONS[idx % ICONS.length];
             return (
               <Link

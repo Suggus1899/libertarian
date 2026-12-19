@@ -700,7 +700,7 @@ add_action(
 			array(
 				'type'    => 'String',
 				'resolve' => function ( $post ) {
-					return (string) get_post_meta( $post->ID, 'lf_format', true );
+					return lf_resource_file( $post->ID )['lf_format'];
 				},
 			)
 		);
@@ -711,7 +711,7 @@ add_action(
 			array(
 				'type'    => 'String',
 				'resolve' => function ( $post ) {
-					return (string) get_post_meta( $post->ID, 'lf_size', true );
+					return lf_resource_file( $post->ID )['lf_size'];
 				},
 			)
 		);
@@ -722,7 +722,7 @@ add_action(
 			array(
 				'type'    => 'String',
 				'resolve' => function ( $post ) {
-					return (string) get_post_meta( $post->ID, 'lf_file_url', true );
+					return lf_resource_file( $post->ID )['lf_file_url'];
 				},
 			)
 		);
@@ -1111,6 +1111,7 @@ function lf_render_resource_metabox( WP_Post $post ) {
 	$format = get_post_meta( $post->ID, 'lf_format', true );
 	$size   = get_post_meta( $post->ID, 'lf_size', true );
 	$url    = get_post_meta( $post->ID, 'lf_file_url', true );
+	lf_render_pdf_picker( $post );
 	?>
 	<p>
 		<label for="lf_format"><strong><?php echo esc_html( lf_admin_text( 'Formato:', 'Format:' ) ); ?></strong></label>
@@ -1120,7 +1121,7 @@ function lf_render_resource_metabox( WP_Post $post ) {
 		<input type="text" id="lf_size" name="lf_size" value="<?php echo esc_attr( $size ); ?>" placeholder="2.4 MB" />
 	</p>
 	<p>
-		<label for="lf_file_url"><strong><?php echo esc_html( lf_admin_text( 'URL del archivo (biblioteca de medios):', 'File URL (Media Library):' ) ); ?></strong></label><br />
+		<label for="lf_file_url"><strong><?php echo esc_html( lf_admin_text( 'URL externa de respaldo', 'External fallback URL' ) ); ?></strong></label><br />
 		<input type="url" id="lf_file_url" name="lf_file_url" class="large-text" value="<?php echo esc_attr( $url ); ?>" />
 	</p>
 	<?php
@@ -1197,8 +1198,14 @@ add_action(
 		if ( isset( $_POST['lf_size'] ) ) {
 			update_post_meta( $post_id, 'lf_size', sanitize_text_field( wp_unslash( $_POST['lf_size'] ) ) );
 		}
+		if ( 'lf_resource' === get_post_type( $post_id ) && isset( $_POST['lf_pdf'] ) && current_user_can( 'upload_files' ) ) {
+			$pdf = absint( $_POST['lf_pdf'] );
+			if ( ! $pdf || ( lf_pdf_attachment( $pdf ) && current_user_can( 'read_post', $pdf ) ) ) {
+				update_post_meta( $post_id, '_lf_pdf', $pdf );
+			}
+		}
 		if ( isset( $_POST['lf_file_url'] ) ) {
-			update_post_meta( $post_id, 'lf_file_url', esc_url_raw( wp_unslash( $_POST['lf_file_url'] ) ) );
+			update_post_meta( $post_id, 'lf_file_url', esc_url_raw( wp_unslash( $_POST['lf_file_url'] ), array( 'https', 'http' ) ) );
 		}
 	}
 );

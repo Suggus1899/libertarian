@@ -1,5 +1,6 @@
 'use client';
 
+import { CollectionEmpty, RelatedLinks } from './Collection';
 import { useTranslations } from 'next-intl';
 import { FileText, Megaphone, Target, Search, GraduationCap } from 'lucide-react';
 import type { ServiceItem } from '@/lib/wp-pages';
@@ -11,25 +12,16 @@ export function ServicesList({
   items,
   requestLabel,
 }: {
-  items?: ServiceItem[];
+  items: ServiceItem[];
   requestLabel?: string;
 }) {
   const t = useTranslations('services');
 
-  const fallbackKeys = ['platforms', 'marketing', 'consulting', 'research', 'training'] as const;
-  const resolved = items && items.length > 0
-    ? items
-    : fallbackKeys.map((key, idx) => ({
-        id: idx + 1,
-        num: t(`list.${key}.num`),
-        title: t(`list.${key}.title`),
-        description: t(`list.${key}.description`),
-      }));
-
   return (
     <section className="bg-blanco px-6 py-16 lg:px-14">
       <div className="mx-auto max-w-6xl">
-        {resolved.map((svc, idx) => {
+        {!items.length && <CollectionEmpty />}
+        {items.map((svc, idx) => {
           const Icon = ICONS[idx % ICONS.length];
           return (
             <article
@@ -46,6 +38,7 @@ export function ServicesList({
                 <p className="mt-2.5 text-[0.95rem] leading-[1.8] text-gris-med">
                   {svc.description}
                 </p>
+                <RelatedLinks articles={svc.related} />
                 <div className="mt-5">
                   <Button href="/contacto" className="py-2.5 text-xs">
                     {requestLabel ?? t('request')}

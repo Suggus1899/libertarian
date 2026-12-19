@@ -8,7 +8,7 @@ import { EssaysPreview, type EssaysSectionData } from '@/components/EssaysPrevie
 import { FinalCta, type FinalCtaData } from '@/components/FinalCta';
 import { RevealSection } from '@/components/RevealSection';
 import { WpPageContent } from '@/components/WpPageContent';
-import { getEssays } from '@/lib/essays';
+import { essayCard, getEssays } from '@/lib/essays';
 import { buildAlternates } from '@/lib/seo';
 import { getWpPageSectionsHtml, selectHighlights } from '@/lib/wp-page-content';
 import { getWpPageData, getWpServices } from '@/lib/wp-pages';
@@ -80,14 +80,14 @@ export default async function HomePage({ params }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
 
-  const [{ homeData, servicesHeader, essaysSection }, essays, services] = await Promise.all([
-    loadHomePageData(locale),
-    getEssays(locale),
-    getWpServices(locale),
+  const { homeData, servicesHeader, essaysSection } = await loadHomePageData(locale);
+  const [essays, services] = await Promise.all([
+    getEssays(locale, essaysSection.featuredIds?.length ? Infinity : essaysSection.featuredCount),
+    getWpServices(locale, servicesHeader.featuredIds?.length ? Infinity : servicesHeader.featuredCount),
   ]);
 
   const highlightedServices = selectHighlights(services, servicesHeader.featuredIds, (item) => item.id);
-  const highlightedEssays = selectHighlights(essays, essaysSection.featuredIds, (item) => item.wpId);
+  const highlightedEssays = selectHighlights(essays, essaysSection.featuredIds, (item) => item.wpId).slice(0, essaysSection.featuredCount ?? 3).map(essayCard);
   const visualLayout = getWpPageSectionsHtml(homeData.wpContentHtml);
   if (visualLayout) {
     return (

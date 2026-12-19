@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { getEssays } from '@/lib/essays';
+import { getSitemapEssays } from '@/lib/essays';
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'https://libertarianforum.org').replace(/\/$/, '');
 
@@ -44,7 +44,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     );
   }
 
-  const [esEssays, enEssays] = await Promise.all([getEssays('es'), getEssays('en')]);
+  const [esEssays, enEssays] = await Promise.all([getSitemapEssays('es'), getSitemapEssays('en')]);
 
   for (const essay of esEssays) {
     const esUrl = `${siteUrl}/es/ensayos/${essay.slug}`;

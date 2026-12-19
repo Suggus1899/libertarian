@@ -127,12 +127,21 @@ Los menús del pie se administran ahora por separado para **Navegación**, **Exp
 
 ## Fase 4 · Publicaciones, colecciones y biblioteca de medios
 
-- [ ] Conservar entradas nativas, taxonomía `article_type`, categorías, autor visible, extracto, imagen destacada, vistas y bloque Callout. Permitir selección de destacados, artículos relacionados, redes para compartir y visibilidad del índice. Mantener programación, revisiones y traducciones.
-- [ ] Añadir controles de orden, visibilidad y relaciones en Servicios, Equipo y Recursos. Usar el selector de Medios para PDF y fotos, con reemplazo, texto alternativo y cálculo automático de formato y peso. Migrar enlaces externos válidos sin perderlos.
-- [ ] Paginar con cursores en [ensayos](../lib/essays.ts), [colecciones](../lib/wp-pages.ts) y [API de listados](../app/api/essays/route.ts). Cargar por páginas en la interfaz y recorrer el conjunto necesario para sitemap. Respetar el límite editorial del RSS. Evitar duplicados al combinar idioma, tipo y categoría.
-- [ ] Mostrar el estado vacío traducido cuando el editor retire todos los elementos. Revisar las consultas de portada, búsqueda, filtros, sugerencias y detalle. Excluir borradores y previsualizaciones de las vistas públicas.
+- [x] Conservar entradas nativas, taxonomía `article_type`, categorías, autor visible, extracto, imagen destacada, vistas y bloque Callout. Permitir selección de destacados, artículos relacionados, redes para compartir y visibilidad del índice. Mantener programación, revisiones y traducciones.
+- [x] Añadir controles de orden, visibilidad y relaciones en Servicios, Equipo y Recursos. Usar el selector de Medios para PDF y fotos, con reemplazo, texto alternativo y cálculo automático de formato y peso. Migrar enlaces externos válidos sin perderlos.
+- [x] Paginar con cursores en [ensayos](../lib/essays.ts), [colecciones](../lib/wp-pages.ts) y [API de listados](../app/api/essays/route.ts). Cargar por páginas en la interfaz y recorrer el conjunto necesario para sitemap. Respetar el límite editorial del RSS. Evitar duplicados al combinar idioma, tipo y categoría.
+- [x] Mostrar el estado vacío traducido cuando el editor retire todos los elementos. Revisar las consultas de portada, búsqueda, filtros, sugerencias y detalle. Excluir borradores y previsualizaciones de las vistas públicas.
 
 **Salida.** Probar en copia local 101 entradas y 51 registros por colección, con ambos idiomas y más de una página de resultados. Sustituir un PDF, cambiar un autor y vaciar una colección. **Reversión.** Recuperar referencias de medios y consultas previas sin eliminar adjuntos.
+
+### Verificación local de la fase 4
+
+- En Entradas → Publicación web se eligen hasta tres artículos del mismo idioma, el índice y las opciones para compartir. Sin selección de relacionados se sugieren artículos de la misma categoría. Los destacados de Inicio se eligen en las páginas de Servicios y Ensayos.
+- En Servicios, Equipo y Recursos, abrir el panel inferior de cajas meta y usar **Publicación web** para ordenar, ocultar y relacionar. El orden menor aparece primero. Ocultar retira el elemento de Next.js. Para restringir el acceso público en WordPress se debe cambiar el estado de publicación.
+- La foto y su texto alternativo se editan desde Imagen destacada y Medios. En Recursos, **Elegir o reemplazar PDF** conserva la URL externa. **Usar enlace externo** recupera esa URL sin borrar los adjuntos. El RSS toma el máximo conjunto de ambos idiomas de Ajustes → Lectura.
+- [Prueba de integración](../wordpress/lf-headless/tests/phase-4-collections.php) ejecutada con PHP de LocalWP y `LF_WP_BOOTSTRAP` apuntando a `wp-load.php`. Generó y eliminó una base temporal con 101 entradas y 51 registros por colección **en cada idioma**. Verificó cursores, orden, autor, relaciones, visibilidad y vaciado por idioma. Usó dos registros de adjuntos PDF con metadatos de prueba, sin subir archivos a la biblioteca del sitio.
+- [Pruebas de frontend y API](../tests/wp-collections.test.ts) con `pnpm test`. Incluyen 202 enlaces de artículos en el sitemap, límite RSS, filtros combinados, borradores, colecciones vacías y cursor repetido. También pasaron TypeScript, ESLint y la compilación de producción.
+- Con `pnpm dev --hostname localhost` se comprobaron Inicio, Ensayos, Servicios, Equipo y Recursos en ES y EN. En el navegador integrado se probaron categoría y búsqueda sin resultados, los paneles de edición y la apertura del selector de PDF, sin guardar cambios en el sitio original.
 
 ## Fase 5 · Formularios, contactos y suscripciones
 

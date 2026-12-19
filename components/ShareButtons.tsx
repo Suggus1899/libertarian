@@ -1,9 +1,13 @@
 'use client';
 
+import { useLocale } from 'next-intl';
 import { useState } from 'react';
 
-export function ShareButtons({ url, title }: { url: string; title: string }) {
+export function ShareButtons({ url, title, channels = ['x', 'whatsapp', 'copy'] }: { url: string; title: string; channels?: string[] }) {
   const [copied, setCopied] = useState(false);
+
+  const en = useLocale() === 'en';
+  if (!channels.length) return null;
 
   function copy() {
     navigator.clipboard.writeText(url).then(() => {
@@ -18,30 +22,30 @@ export function ShareButtons({ url, title }: { url: string; title: string }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
       <span className="text-[0.65rem] font-semibold uppercase tracking-[2px] text-gris-cla">
-        Compartir
+        {en ? 'Share' : 'Compartir'}
       </span>
-      <a
+      {channels.includes('x') && <a
         href={tweet}
         target="_blank"
         rel="noopener noreferrer"
         className="border border-gris-brd px-3 py-1.5 text-[0.65rem] font-semibold uppercase tracking-widest text-gris-med transition hover:border-negro hover:text-negro"
       >
         X / Twitter
-      </a>
-      <a
+      </a>}
+      {channels.includes('whatsapp') && <a
         href={whatsapp}
         target="_blank"
         rel="noopener noreferrer"
         className="border border-gris-brd px-3 py-1.5 text-[0.65rem] font-semibold uppercase tracking-widest text-gris-med transition hover:border-negro hover:text-negro"
       >
         WhatsApp
-      </a>
-      <button
+      </a>}
+      {channels.includes('copy') && <button
         onClick={copy}
         className="border border-gris-brd px-3 py-1.5 text-[0.65rem] font-semibold uppercase tracking-widest text-gris-med transition hover:border-negro hover:text-negro"
       >
-        {copied ? '✓ Copiado' : 'Copiar link'}
-      </button>
+        {copied ? (en ? 'Copied' : 'Copiado') : (en ? 'Copy link' : 'Copiar enlace')}
+      </button>}
     </div>
   );
 }

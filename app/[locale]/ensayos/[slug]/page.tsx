@@ -78,10 +78,7 @@ export default async function EssayDetailPage({ params }: Props) {
 
   const { isEnabled: isPreview } = await draftMode();
   const t = await getTranslations();
-  const [essay, allEssays] = await Promise.all([
-    getEssayBySlug(locale, slug, { preview: isPreview }),
-    getEssays(locale),
-  ]);
+  const essay = await getEssayBySlug(locale, slug, { preview: isPreview });
 
   if (!essay) {
     notFound();
@@ -92,9 +89,10 @@ export default async function EssayDetailPage({ params }: Props) {
     after(() => incrementEssayViews(wpId).catch(() => {}));
   }
 
-  const related = allEssays
-    .filter((e) => e.category === essay.category && e.slug !== slug)
-    .slice(0, 3);
+  const selected = new Set(essay.related?.map(item => item.databaseId));
+  const related = await getEssays(locale, 3, (item) =>
+    item.slug !== essay.slug && (selected.size ? selected.has(item.wpId ?? -1) : item.category === essay.category || item.categories?.includes(essay.category) === true),
+  );
 
   const canonicalUrl = buildCanonical(locale, `/ensayos/${slug}`);
   const jsonLd = {
@@ -167,7 +165,7 @@ export default async function EssayDetailPage({ params }: Props) {
             <div className="relative mb-10 h-72 w-full overflow-hidden bg-gris-bg sm:h-96">
               <Image
                 src={essay.featuredImage}
-                alt={essay.title}
+                alt={essay.imageAlt ?? essay.title}
                 fill
                 sizes="(max-width: 768px) 100vw, 768px"
                 className="object-cover"
@@ -177,7 +175,7 @@ export default async function EssayDetailPage({ params }: Props) {
               />
             </div>
           )}
-          <TableOfContents html={essay.contentHtml} />
+          {essay.showToc !== false && <TableOfContents html={essay.contentHtml} />}
           <div
             className="prose prose-lg max-w-none prose-headings:font-display prose-headings:text-negro prose-p:text-gris-med prose-a:text-dorado"
             // Content is authored in WordPress Gutenberg (or static fallback in messages/*.json).
@@ -187,7 +185,7 @@ export default async function EssayDetailPage({ params }: Props) {
             <Link href="/ensayos" className="btn-p">
               ← {t('essays.cta')}
             </Link>
-            <ShareButtons url={canonicalUrl} title={essay.title} />
+            <ShareButtons channels={essay.share} url={canonicalUrl} title={essay.title} />
           </div>
 
           {related.length > 0 && (
