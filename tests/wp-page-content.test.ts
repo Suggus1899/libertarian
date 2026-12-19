@@ -25,3 +25,9 @@ test('highlights only include available IDs, retaining collection order', () => 
   assert.deepEqual(selectHighlights(items, [99], Number), []);
   assert.deepEqual(selectHighlights(items, [], Number), items);
 });
+
+test('hidden or emptied visual page sections do not revert to legacy fallback layout', () => {
+  const hiddenOnly =
+    '<section class="wp-block-lf-page-section lf-page-section lf-page-section--dark lf-page-section--hidden" data-lf-hidden="true"><div class="lf-page-section__inner"></div></section>';
+  assert.equal(getWpPageSectionsHtml(hiddenOnly), hiddenOnly);
+});

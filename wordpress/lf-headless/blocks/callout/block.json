@@ -1,6 +1,6 @@
 {
   "$schema": "https://schemas.wp.org/trunk/block.json",
-  "apiVersion": 2,
+  "apiVersion": 3,
   "name": "lf/callout",
   "version": "1.0.0",
   "title": "Callout / Cita destacada",

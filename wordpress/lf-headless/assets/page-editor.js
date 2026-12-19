@@ -90,7 +90,72 @@
     if (status) status.textContent = message;
   }
 
+  function syncMediaPreview(fieldWrap, url, isImage) {
+    var preview = fieldWrap && fieldWrap.querySelector('[data-lf-media-preview]');
+    if (!preview) return;
+    if (isImage && url) {
+      preview.src = url;
+      preview.hidden = false;
+    } else {
+      preview.removeAttribute('src');
+      preview.hidden = true;
+    }
+  }
+
+  function openMediaPicker(button) {
+    if (!window.wp || !window.wp.media) return;
+    var fieldWrap = button.closest('.lf-page-data-field');
+    var input = fieldWrap && fieldWrap.querySelector('input[type="url"], input[type="text"]');
+    if (!input) return;
+    var kind = button.getAttribute('data-lf-media-kind') || 'all';
+    var frame = window.wp.media({
+      title: (window.LF_PAGE_EDITOR && window.LF_PAGE_EDITOR.mediaTitle) || 'Select media',
+      library: kind === 'image' ? { type: 'image' } : undefined,
+      multiple: false
+    });
+    frame.on('select', function () {
+      var selection = frame.state().get('selection').first();
+      if (!selection) return;
+      var asset = selection.toJSON();
+      input.value = asset.url || '';
+      syncMediaPreview(fieldWrap, input.value, kind === 'image');
+      if (kind === 'image' && asset.alt) {
+        var group = fieldWrap.parentElement;
+        var altField = group && group.querySelector('input[name$="[imageAlt]"], input[name$="[alt]"]');
+        if (altField && !altField.value) {
+          altField.value = asset.alt;
+        }
+      }
+    });
+    frame.open();
+  }
+
+  document.addEventListener('change', function (event) {
+    var targetSelect = event.target.closest('[data-lf-internal-target]');
+    if (!targetSelect) return;
+    var fieldWrap = targetSelect.closest('.lf-page-data-field');
+    var input = fieldWrap && fieldWrap.querySelector('input[type="url"], input[type="text"]');
+    if (input && targetSelect.value) {
+      input.value = targetSelect.value;
+    }
+  });
+
   document.addEventListener('click', function (event) {
+    var mediaPick = event.target.closest('[data-lf-media-pick]');
+    if (mediaPick) {
+      openMediaPicker(mediaPick);
+      return;
+    }
+
+    var mediaClear = event.target.closest('[data-lf-media-clear]');
+    if (mediaClear) {
+      var fieldWrap = mediaClear.closest('.lf-page-data-field');
+      var input = fieldWrap && fieldWrap.querySelector('input[type="url"], input[type="text"]');
+      if (input) input.value = '';
+      syncMediaPreview(fieldWrap, '', false);
+      return;
+    }
+
     var add = event.target.closest('[data-lf-repeater-add]');
     if (add) {
       addFromTemplate(add.closest('[data-lf-page-repeater]'));

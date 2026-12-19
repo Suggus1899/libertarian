@@ -242,6 +242,65 @@ if ( ! is_wp_error( $sanitized ) ) {
 $unsafe_html = wp_kses_post( '<section><p>Safe copy</p><script>bad()</script></section>' );
 $check( false === stripos( $unsafe_html, '<script' ), 'Rendered section content must be sanitized before delivery.' );
 
+$field_errors = array();
+$bad_url      = lf_sanitize_page_data_json(
+	wp_json_encode( array( 'donatePage' => array( 'methods' => array( array( 'name' => 'Bad', 'description' => 'Unsafe', 'url' => 'javascript:alert(1)' ) ) ) ) ),
+	'donar',
+	$field_errors
+);
+$check( is_wp_error( $bad_url ) && isset( $field_errors['lf_page_fields[donatePage][methods][0][url]'] ), 'Invalid nested fields must report per-field error keys.' );
+
+$internal_url = lf_sanitize_page_data_json(
+	wp_json_encode( array( 'donatePage' => array( 'methods' => array( array( 'name' => 'Internal', 'description' => 'Contact page', 'url' => '/es/contacto' ) ) ) ) ),
+	'donar'
+);
+$check( ! is_wp_error( $internal_url ), 'Internal localized root paths must pass URL validation.' );
+
+if ( ! empty( $page_ids ) && ! empty( $admin_ids ) ) {
+	wp_set_current_user( (int) $admin_ids[0] );
+	set_transient(
+		lf_page_meta_notice_key(),
+		array(
+			'post_id'      => (int) $page_ids[0],
+			'field'        => 'lf_page_data',
+			'message'      => 'Field error test',
+			'field_errors' => array( 'lf_page_fields[donatePage][methods][0][url]' => 'Invalid URL' ),
+		),
+		30
+	);
+	ob_start();
+	lf_render_page_metabox( get_post( (int) $page_ids[0] ) );
+	$err_html = (string) ob_get_clean();
+	$check( false !== strpos( $err_html, 'class="lf-field-error" role="alert"' ) && false !== strpos( $err_html, 'aria-invalid="true"' ), 'Per-field validation errors must render inline next to the invalid field.' );
+	$check( false !== strpos( $err_html, 'data-lf-internal-target' ) && false !== strpos( $err_html, 'data-lf-media-pick' ), 'URL fields must expose internal destination and media library controls.' );
+}
+
+$check( array( 'core/html' ) === lf_detect_unsupported_page_blocks( '<!-- wp:html --><div>x</div><!-- /wp:html -->' ), 'Unsupported blocks must be detected before publishing.' );
+
+$conv_all_ok = true;
+$all_keys    = array_keys( lf_page_data_sections() );
+foreach ( $all_keys as $k ) {
+	$existing = get_posts(
+		array(
+			'post_type'      => 'page',
+			'post_status'    => 'publish',
+			'posts_per_page' => 1,
+			'meta_key'       => 'lf_page_key',
+			'meta_value'     => $k,
+		)
+	);
+	if ( empty( $existing ) ) {
+		continue;
+	}
+	$p          = clone $existing[0];
+	$p->post_content = '<!-- wp:paragraph --><p>Adjacent preserved block</p><!-- /wp:paragraph -->';
+	$converted  = lf_convert_page_data_to_blocks( $p, true );
+	if ( is_wp_error( $converted ) || ! str_contains( (string) $converted, 'lf/page-section' ) || ! str_contains( (string) $converted, 'Adjacent preserved block' ) ) {
+		$conv_all_ok = false;
+	}
+}
+$check( $conv_all_ok, 'All 11 page keys must convert lf_page_data to lf/page-section blocks while preserving adjacent blocks.' );
+
 if ( ! empty( $failures ) ) {
 	fwrite( STDERR, 'FAIL ' . count( $failures ) . ' of ' . $checks . " Phase 3 WordPress checks\n" );
 	foreach ( $failures as $failure ) {

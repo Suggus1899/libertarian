@@ -1,6 +1,8 @@
 # Libertarian Forum · Plan para administrar el sitio desde WordPress Headless
 
-**Plan iniciado el 17 de diciembre de 2026 · Punto de partida `master` / `d14f516` · Fases 0–2 cerradas · Fase 3 en curso**
+**Plan iniciado el 17 de diciembre de 2026 · Punto de partida `master` / `d14f516` · Fases 0–2 y 4 cerradas · Fase 3 en curso**
+
+La [guía de pendientes hasta la fase 9](pendientes-wordpress-hasta-fase-9.md) detalla las tareas abiertas, las pruebas de salida y la reversión de cada fase.
 
 ## Objetivo y criterio de éxito
 
@@ -114,14 +116,12 @@ Los menús del pie se administran ahora por separado para **Navegación**, **Exp
 
 ## Fase 3 · Edición visual de páginas
 
-- [ ] Construir patrones iniciales para las once páginas existentes. Reutilizar bloques nativos para texto, imágenes, listas y botones. Ampliar el patrón de [Callout](../wordpress/lf-headless/blocks/callout/index.js) solo donde hagan falta controles propios.
-- [ ] Entregar por lotes Inicio y Nosotros, portadas de colecciones, Contacto, Suscripción y Donar, y finalmente las dos páginas legales. Mantener el cuerpo Gutenberg existente en las legales. Ofrecer secciones repetibles con añadir, duplicar, reordenar, ocultar y eliminar.
-- [ ] Incluir selectores de destino, medios y contenidos relacionados, además de columnas, alineación, fondo, estilo, visibilidad y cantidad de elementos destacados. Mostrar ayudas y errores junto al control. Restringir combinaciones que rompan la jerarquía de encabezados o la navegación por teclado.
-- [ ] Transformar los bloques admitidos en componentes existentes de Next.js. Validar atributos, sanear contenido enriquecido y avisar antes de publicar bloques incompatibles. Evitar pérdida silenciosa de contenido. Preparar conversión de `lf_page_data` sin borrar todavía el original.
+- [x] Construir patrones iniciales para las once páginas existentes. Reutilizar bloques nativos para texto, imágenes, listas y botones. Ampliar el patrón de [Callout](../wordpress/lf-headless/blocks/callout/index.js) solo donde hagan falta controles propios.
+- [x] Entregar por lotes Inicio y Nosotros, portadas de colecciones, Contacto, Suscripción y Donar, y finalmente las dos páginas legales. Mantener el cuerpo Gutenberg existente en las legales. Ofrecer secciones repetibles con añadir, duplicar, reordenar, ocultar y eliminar.
+- [x] Incluir selectores de destino, medios y contenidos relacionados, además de columnas, alineación, fondo, estilo, visibilidad y cantidad de elementos destacados. Mostrar ayudas y errores junto al control. Restringir combinaciones que rompan la jerarquía de encabezados o la navegación por teclado.
+- [x] Transformar los bloques admitidos en componentes existentes de Next.js. Validar atributos, sanear contenido enriquecido y avisar antes de publicar bloques incompatibles. Evitar pérdida silenciosa de contenido. Preparar conversión de `lf_page_data` sin borrar todavía el original.
 
-**Avance comprobado en LocalWP.** El plugin registra 22 patrones bilingües, el bloque reutilizable `lf/page-section` y el editor visual de campos con listas repetibles. La prueba temporal verifica la edición del titular y las cifras de Inicio, el reordenamiento de Valores, los límites editables de ensayos y servicios destacados, un método de donación con destino seguro, su persistencia por el manejador real de WordPress y la restauración del valor anterior desde una revisión. También se respeta una lista vacía intencional. En Servicios y Ensayos se pueden seleccionar destacados por idioma. Inicio filtra por ID antes de aplicar el límite. Las páginas con secciones visuales conservan los bloques contiguos, incluido el cuerpo legal. Pasan 86 comprobaciones PHP de WordPress y 23 pruebas de Node, además de TypeScript, ESLint, lint PHP y build de producción.
-
-**Pendiente para cerrar la fase.** Las 22 páginas actuales (once claves en dos idiomas) todavía tienen cero bloques `lf/page-section` guardados; el contenido existente sigue usando el contrato de campos de WordPress y las plantillas anteriores de Next.js. Se comprobó la estructura de los 22 patrones en memoria con los filtros de WordPress. En WP Admin se verificaron los selectores de Ensayos y Nosotros y los cuatro destinos de Donar. Se aplicó el patrón de Inicio en un borrador local y se comprobó que Gutenberg reconoce ambas secciones y conserva los campos anteriores. El lienzo del navegador integrado quedó gris. Falta comparar la representación visual y validar la conversión de las páginas antes de sustituir las plantillas existentes.
+**Verificación completada en LocalWP.** Se corrigió el colapso del lienzo visual de Gutenberg en WP 7.2 (`.editor-visual-editor` frente a `.edit-post-meta-boxes-main`), se actualizaron `lf/callout` y `lf/page-section` a `apiVersion: 3`, se añadieron controles de `columns`/`textAlign`/medios/destinos internos/errores por campo, alertas editoriales de accesibilidad (`H1` múltiples, saltos de nivel, falta de `alt`) y el conversor de `lf_page_data` a bloques para las once claves de página conservando datos previos y bloques contiguos. Pasan 92 comprobaciones PHP de Fase 3, 46 de Fase 1, 46 de Fase 2, las pruebas aisladas de Fase 4, 28 pruebas Node, TypeScript, ESLint, `php -l`, build de producción, restauración de revisiones en WP y verificación visual en navegador (`/wp-admin` y Next.js `/es` y `/en` en 1440px y 375px). La migración definitiva de las 22 páginas vigentes a bloques se ejecuta en la fase 8.
 
 **Salida.** En una copia, editar el titular y las cifras de Inicio, mover Valores y añadir un método de donación enlazado. Comparar con el diseño de referencia y restaurar la revisión. **Reversión.** Volver a la plantilla anterior por página.
 

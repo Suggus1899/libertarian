@@ -343,6 +343,30 @@ body {
   max-width: none;
 }
 
+.lf-page-section--align-center .lf-page-section__inner {
+  text-align: center;
+}
+
+.lf-page-section--align-center .wp-block-buttons {
+  justify-content: center;
+}
+
+.lf-page-section--cols-2 .lf-page-section__inner,
+.lf-page-section--cols-3 .lf-page-section__inner {
+  display: grid;
+  gap: 1.5rem;
+}
+
+@media (min-width: 768px) {
+  .lf-page-section--cols-2 .lf-page-section__inner {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lf-page-section--cols-3 .lf-page-section__inner {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 .lf-page-section .lf-page-eyebrow {
   margin: 0 0 1rem;
   color: var(--dorado);

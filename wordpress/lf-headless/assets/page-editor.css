@@ -1,3 +1,12 @@
+/* Garantiza que el cajón de metaboxes no aplaste el lienzo de Gutenberg a 0 px */
+.has-metaboxes .interface-interface-skeleton__content:has(.edit-post-meta-boxes-main) .editor-visual-editor {
+  min-height: clamp(260px, 48vh, 560px);
+}
+
+.has-metaboxes .edit-post-meta-boxes-main.is-resizable:not(.is-resizing) {
+  max-height: 46vh;
+}
+
 .lf-page-data-editor {
   display: grid;
   gap: 0.75rem;
@@ -33,9 +42,49 @@
 }
 
 .lf-page-data-field > input[type="text"],
+.lf-page-data-field > input[type="url"],
 .lf-page-data-field > input[type="number"],
 .lf-page-data-field > textarea {
   width: min(100%, 52rem);
+}
+
+.lf-page-control-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.lf-page-control-row > select {
+  max-width: 24rem;
+}
+
+.lf-page-media-preview {
+  max-width: 12rem;
+  max-height: 6rem;
+  border: 1px solid #dcdcde;
+  object-fit: cover;
+}
+
+.lf-field-error {
+  margin: 0.2rem 0 0;
+  color: #b32d2e;
+  font-weight: 600;
+}
+
+.lf-page-data-field [aria-invalid="true"] {
+  border-color: #b32d2e;
+  box-shadow: 0 0 0 1px #b32d2e;
+}
+
+.lf-page-data-editor :focus-visible {
+  outline: 2px solid #2271b1;
+  outline-offset: 2px;
+}
+
+.lf-page-repeater__rows {
+  display: grid;
+  gap: 0.75rem;
 }
 
 .lf-page-data-repeater__rows {
