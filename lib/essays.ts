@@ -1,5 +1,6 @@
 import { publicEdges, type PublicNode, type RelatedArticle } from './wp-connection';
 import { readingTime } from './reading-time';
+import { withWpResilience } from './wp-resilience';
 import {
   isWordPressConfigured,
   normalizeLocale,
@@ -295,7 +296,7 @@ export async function getEssayFacets(locale: string) {
 export async function getEssayBySlug(
   locale: string,
   slug: string,
-  options: { preview?: boolean } = {},
+  options: { preview?: boolean; staleWindowMs?: number } = {},
 ): Promise<EssayItem | null> {
   const safeLocale = normalizeLocale(locale);
 
@@ -304,34 +305,46 @@ export async function getEssayBySlug(
     return list.find((e) => e.slug === slug) ?? null;
   }
 
-  try {
-    if (options.preview && /^\d+$/.test(slug)) {
-      const byId = await wpQuery<{ post?: WpPostNode | null }>(
-        POST_BY_DATABASE_ID_QUERY,
-        { id: Number(slug), asPreview: true },
-        { preview: true },
-      );
-      if (byId.post && byId.post.language?.slug === safeLocale) {
-        return mapWpPostToEssay(byId.post, safeLocale);
+  const snapshotKey = `essay:${safeLocale}:${slug}`;
+  const { data } = await withWpResilience<EssayItem | null>(
+    snapshotKey,
+    async () => {
+      if (options.preview && /^\d+$/.test(slug)) {
+        const byId = await wpQuery<{ post?: WpPostNode | null }>(
+          POST_BY_DATABASE_ID_QUERY,
+          { id: Number(slug), asPreview: true },
+          { preview: true },
+        );
+        if (byId.post && byId.post.language?.slug === safeLocale) {
+          return mapWpPostToEssay(byId.post, safeLocale);
+        }
       }
-    }
 
-    const data = await wpQuery<{ post?: WpPostNode | null }>(
-      POST_BY_SLUG_QUERY,
-      { slug, asPreview: Boolean(options.preview) },
-      options.preview
-        ? { preview: true }
-        : { tags: ['wp-posts', `wp-post-${slug}`] },
-    );
+      const res = await wpQuery<{ post?: WpPostNode | null }>(
+        POST_BY_SLUG_QUERY,
+        { slug, asPreview: Boolean(options.preview) },
+        options.preview
+          ? { preview: true }
+          : { tags: ['wp-posts', `wp-post-${slug}`] },
+      );
 
-    if (data.post && data.post.slug !== 'hello-world' && data.post.language?.slug === safeLocale
-        && (options.preview || (data.post.status === 'publish' && data.post.lfVisible))) {
-      return mapWpPostToEssay(data.post, safeLocale);
-    }
+      if (
+        res.post &&
+        res.post.slug !== 'hello-world' &&
+        res.post.language?.slug === safeLocale &&
+        (options.preview || (res.post.status === 'publish' && res.post.lfVisible))
+      ) {
+        return mapWpPostToEssay(res.post, safeLocale);
+      }
 
-    return null;
-  } catch (err) {
-    console.warn('[wp] getEssayBySlug failed:', err instanceof Error ? err.message : err);
-    throw err;
-  }
+      return null;
+    },
+    {
+      preview: options.preview,
+      staleWindowMs: options.staleWindowMs,
+      isConfirmedEmptyOrRemoved: (item) => item === null,
+    },
+  );
+
+  return data;
 }

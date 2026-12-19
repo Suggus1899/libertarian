@@ -342,6 +342,16 @@ function lf_i18n_track_slug_history( int $post_id, WP_Post $post ): void {
 			update_post_meta( $post_id, '_lf_slug_history', $history );
 		}
 		lf_redirects_save_rule( $locale, $previous, $current, 301 );
+		if ( function_exists( 'lf_send_revalidate_webhook' ) ) {
+			lf_send_revalidate_webhook(
+				$post,
+				'rename',
+				array(
+					'oldPath' => $previous,
+					'uriPath' => $current,
+				)
+			);
+		}
 	}
 }
 add_action( 'save_post', 'lf_i18n_track_slug_history', 30, 2 );

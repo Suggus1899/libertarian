@@ -568,6 +568,19 @@ function lf_site_settings_preview_url( string $locale ): string {
 	if ( '' === $frontend || '' === $secret ) {
 		return '';
 	}
+	if ( function_exists( 'lf_build_signed_preview_url' ) ) {
+		$signed = lf_build_signed_preview_url(
+			array(
+				'id'       => 0,
+				'postType' => 'site-settings',
+				'locale'   => $locale,
+				'target'   => '/' . ( 'en' === $locale ? 'en' : 'es' ),
+			)
+		);
+		if ( '' !== $signed ) {
+			return $signed;
+		}
+	}
 	return add_query_arg(
 		array(
 			'secret' => $secret,

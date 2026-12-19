@@ -1,55 +1,83 @@
 import { collectionPage, CollectionEmpty, RelatedLinks } from '@/components/Collection';
 import { setRequestLocale } from 'next-intl/server';
+import { draftMode } from 'next/headers';
 import { Metadata } from 'next';
 import { PageHero } from '@/components/PageHero';
+import { PreviewBanner } from '@/components/PreviewBanner';
 import { FileText } from 'lucide-react';
 import { WpPageContent } from '@/components/WpPageContent';
 import { buildAlternates } from '@/lib/seo';
 import { getWpPageSectionsHtml } from '@/lib/wp-page-content';
-import { getWpPageData, getWpResources } from '@/lib/wp-pages';
+import { getWpPageData, getWpResources, getWpSinglePageSeo } from '@/lib/wp-pages';
+import { getWpSiteSettings } from '@/lib/wp-site-settings';
+import { buildWpSeoMetadata } from '@/lib/wp-seo-meta';
 
 type Props = {
-  searchParams: Promise<{ pagina?: string }>;
+  searchParams: Promise<{ pagina?: string; preview_highlight?: string }>;
   params: Promise<{ locale: string }>;
 };
 
-async function loadResourcesPageData(locale: string) {
+async function loadResourcesPageData(locale: string, preview = false) {
   const safeLocale = locale === 'en' ? 'en' : 'es';
   const msgs = (await import(`../../../messages/${safeLocale}.json`)).default as {
     resourcesPage: { pageTitle: string; eyebrow: string; h1: string; intro: string };
     resources: { download: string; soon: string };
   };
-  return getWpPageData(safeLocale, 'recursos', {
-    resourcesPage: msgs.resourcesPage,
-    labels: {
-      download: msgs.resources.download,
-      soon: msgs.resources.soon,
+  return getWpPageData(
+    safeLocale,
+    'recursos',
+    {
+      resourcesPage: msgs.resourcesPage,
+      labels: {
+        download: msgs.resources.download,
+        soon: msgs.resources.soon,
+      },
     },
-  });
+    { preview },
+  );
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
-  const data = await loadResourcesPageData(locale);
-  return {
+  const safeLocale = locale === 'en' ? 'en' : 'es';
+  const { isEnabled: isPreview } = await draftMode();
+  const [data, settings] = await Promise.all([
+    loadResourcesPageData(safeLocale, isPreview),
+    getWpSiteSettings(safeLocale, { preview: isPreview }),
+  ]);
+  const seo = data.wpDatabaseId
+    ? await getWpSinglePageSeo(data.wpDatabaseId, { preview: isPreview })
+    : { seoTitle: null, seoDescription: null };
+  const alt = buildAlternates(safeLocale, '/recursos');
+  return buildWpSeoMetadata({
+    locale: safeLocale,
     title: data.resourcesPage.pageTitle,
+    seoTitle: seo.seoTitle,
     description: data.resourcesPage.intro,
-    alternates: buildAlternates(locale, '/recursos'),
-  };
+    seoDescription: seo.seoDescription,
+    canonical: alt.canonical,
+    languages: alt.languages,
+    preview: isPreview,
+    siteSettings: settings,
+  });
 }
 
 export default async function ResourcesPage({ params, searchParams }: Props) {
   const { locale } = await params;
   setRequestLocale(locale);
+  const { isEnabled: isPreview } = await draftMode();
+  const sp = await searchParams;
+  const highlightId = isPreview && sp.preview_highlight ? Number(sp.preview_highlight) : undefined;
 
   const [data, { items, navigation }] = await Promise.all([
-    loadResourcesPageData(locale),
-    collectionPage(searchParams, limit => getWpResources(locale, limit)),
+    loadResourcesPageData(locale, isPreview),
+    collectionPage(searchParams, (limit) => getWpResources(locale, limit, { preview: isPreview })),
   ]);
   const visualLayout = getWpPageSectionsHtml(data.wpContentHtml);
 
   return (
     <>
+      {isPreview && <PreviewBanner locale={locale} redirectPath={`/${locale}/${locale === 'en' ? 'resources' : 'recursos'}`} />}
       {visualLayout ? <WpPageContent html={visualLayout} /> : <>
         <PageHero
           eyebrowKey="resourcesPage.eyebrow"
@@ -69,7 +97,10 @@ export default async function ResourcesPage({ params, searchParams }: Props) {
             {items.map((item) => (
               <article
                 key={item.id}
-                className="flex flex-col border border-gris-brd bg-gris-bg p-6 sm:p-8 transition hover:shadow-[0_8px_32px_rgba(0,0,0,0.07)]"
+                id={`resource-${item.id}`}
+                className={`flex flex-col border bg-gris-bg p-6 sm:p-8 transition hover:shadow-[0_8px_32px_rgba(0,0,0,0.07)] ${
+                  highlightId && item.id === highlightId ? 'border-dorado ring-2 ring-dorado' : 'border-gris-brd'
+                }`}
               >
                 <div className="mb-5 flex h-14 w-14 items-center justify-center bg-negro text-blanco">
                   <FileText className="h-7 w-7" strokeWidth={1.5} />

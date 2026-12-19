@@ -15,14 +15,22 @@ type Connection<T> = {
 };
 
 export async function* publicEdges<T extends PublicNode>(
-  query: string, field: string, locale: WpLocale, tags: string[], after: string | null = null,
+  query: string,
+  field: string,
+  locale: WpLocale,
+  tags: string[],
+  after: string | null = null,
+  options: { preview?: boolean } = {},
 ) {
   const cursors = new Set<string>();
   const ids = new Set<number>();
+  const isPreview = options.preview === true;
   while (true) {
     if (after) cursors.add(after);
     const data = await wpQuery<Record<string, Connection<T>>>(
-      query, { language: toWpLanguageEnum(locale), after }, { tags },
+      query,
+      { language: toWpLanguageEnum(locale), after },
+      isPreview ? { preview: true } : { tags },
     );
     const connection = data[field];
     if (!connection?.pageInfo || !Array.isArray(connection.edges)) {
@@ -30,7 +38,8 @@ export async function* publicEdges<T extends PublicNode>(
     }
     for (const edge of connection.edges) {
       const node = edge?.node;
-      if (!node?.lfVisible || node.status !== 'publish' || node.language?.slug !== locale || ids.has(node.databaseId)) continue;
+      if (!node || node.language?.slug !== locale || ids.has(node.databaseId)) continue;
+      if (!isPreview && (!node.lfVisible || node.status !== 'publish')) continue;
       ids.add(node.databaseId);
       yield edge;
     }

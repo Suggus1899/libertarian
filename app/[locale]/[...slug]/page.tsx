@@ -4,9 +4,12 @@ import { notFound, permanentRedirect } from 'next/navigation';
 import { setRequestLocale } from 'next-intl/server';
 import type { Metadata } from 'next';
 import { PageHero } from '@/components/PageHero';
+import { PreviewBanner } from '@/components/PreviewBanner';
 import { WpPageContent } from '@/components/WpPageContent';
 import { resolveDynamicWpPage, sanitizeSlugSegments } from '@/lib/wp-dynamic-pages';
 import { getWpPageSectionsHtml } from '@/lib/wp-page-content';
+import { getWpSiteSettings } from '@/lib/wp-site-settings';
+import { buildWpSeoMetadata } from '@/lib/wp-seo-meta';
 
 type Props = {
   params: Promise<{ locale: string; slug: string[] }>;
@@ -16,7 +19,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
   const safeLocale = locale === 'en' ? 'en' : 'es';
   const { isEnabled: isPreview } = await draftMode();
-  const resolved = await resolveDynamicWpPage(safeLocale, slug, { preview: isPreview });
+  const [resolved, settings] = await Promise.all([
+    resolveDynamicWpPage(safeLocale, slug, { preview: isPreview }),
+    getWpSiteSettings(safeLocale, { preview: isPreview }),
+  ]);
 
   if (resolved.kind !== 'page') {
     return {
@@ -34,24 +40,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     languages[resolved.translation.locale] = `${base}${resolved.translation.absolutePath}`;
   }
 
-  const title = resolved.seo.title || resolved.title;
-  const description = resolved.seo.metaDesc || resolved.excerpt;
-
-  return {
-    title: resolved.seo.title ? { absolute: title } : title,
-    description,
-    alternates: {
-      canonical,
-      languages,
-    },
-    ...(resolved.status !== 'publish' ? { robots: { index: false, follow: false } } : {}),
-    openGraph: {
-      title,
-      description,
-      url: canonical,
-      type: 'website',
-    },
-  };
+  return buildWpSeoMetadata({
+    locale: safeLocale,
+    title: resolved.title,
+    seoTitle: resolved.seo.title,
+    description: resolved.excerpt,
+    seoDescription: resolved.seo.metaDesc,
+    canonical,
+    languages,
+    preview: isPreview || resolved.status !== 'publish',
+    siteSettings: settings,
+  });
 }
 
 export default async function DynamicWpPage({ params }: Props) {
@@ -82,6 +81,7 @@ export default async function DynamicWpPage({ params }: Props) {
   return (
     <>
       <meta name="lf-available-locales" content={availableLocales} />
+      {isPreview && <PreviewBanner locale={safeLocale} redirectPath={`/${safeLocale}${resolved.path}`} />}
       {visualSections ? (
         <WpPageContent html={visualSections} />
       ) : (

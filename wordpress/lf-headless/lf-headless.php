@@ -239,6 +239,40 @@ function lf_render_settings_page() {
 			</table>
 			<?php submit_button( lf_admin_text( 'Guardar configuración', 'Save settings' ) ); ?>
 		</form>
+
+		<hr />
+		<h2><?php echo esc_html( lf_admin_text( 'Webhooks de caché y reintento manual', 'Cache webhooks and manual retry' ) ); ?></h2>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin-bottom:12px;">
+			<input type="hidden" name="action" value="lf_retry_webhook" />
+			<?php wp_nonce_field( 'lf_retry_webhook' ); ?>
+			<button type="submit" class="button"><?php echo esc_html( lf_admin_text( 'Revalidar todo el frontend', 'Revalidate entire frontend' ) ); ?></button>
+		</form>
+		<?php
+		$wh_log = defined( 'LF_WEBHOOK_LOG_OPTION' ) ? get_option( LF_WEBHOOK_LOG_OPTION, array() ) : array();
+		if ( is_array( $wh_log ) && ! empty( $wh_log ) ) :
+			?>
+			<table class="widefat striped">
+				<thead><tr><th>Fecha</th><th>Disparador</th><th>Tipo</th><th>Estado</th><th>Acción</th></tr></thead>
+				<tbody>
+				<?php foreach ( array_slice( $wh_log, 0, 10 ) as $wh ) : ?>
+					<tr>
+						<td><?php echo esc_html( (string) ( $wh['time'] ?? '' ) ); ?></td>
+						<td><?php echo esc_html( (string) ( $wh['trigger'] ?? '' ) ); ?></td>
+						<td><?php echo esc_html( (string) ( $wh['postType'] ?? 'siteSettings' ) ); ?></td>
+						<td><?php echo esc_html( (string) ( $wh['status'] ?? '' ) . ( ! empty( $wh['errorCode'] ) ? ' (' . $wh['errorCode'] . ')' : '' ) ); ?></td>
+						<td>
+							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+								<input type="hidden" name="action" value="lf_retry_webhook" />
+								<input type="hidden" name="log_id" value="<?php echo esc_attr( (string) ( $wh['id'] ?? '' ) ); ?>" />
+								<?php wp_nonce_field( 'lf_retry_webhook' ); ?>
+								<button type="submit" class="button button-small"><?php echo esc_html( lf_admin_text( 'Reintentar', 'Retry' ) ); ?></button>
+							</form>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+		<?php endif; ?>
 	</div>
 	<?php
 }

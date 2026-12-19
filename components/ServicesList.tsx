@@ -11,9 +11,11 @@ const ICONS = [FileText, Megaphone, Target, Search, GraduationCap];
 export function ServicesList({
   items,
   requestLabel,
+  highlightId,
 }: {
   items: ServiceItem[];
   requestLabel?: string;
+  highlightId?: number;
 }) {
   const t = useTranslations('services');
 
@@ -26,7 +28,10 @@ export function ServicesList({
           return (
             <article
               key={svc.id}
-              className="mb-5 grid items-start gap-8 border border-gris-brd p-10 transition hover:shadow-[0_8px_32px_rgba(0,0,0,0.07)] md:grid-cols-[80px_1fr]"
+              id={`service-${svc.id}`}
+              className={`mb-5 grid items-start gap-8 border p-10 transition hover:shadow-[0_8px_32px_rgba(0,0,0,0.07)] md:grid-cols-[80px_1fr] ${
+                highlightId && svc.id === highlightId ? 'border-dorado ring-2 ring-dorado' : 'border-gris-brd'
+              }`}
             >
               <div className="flex h-20 w-20 items-center justify-center bg-negro text-blanco">
                 <Icon className="h-9 w-9" strokeWidth={1.5} />

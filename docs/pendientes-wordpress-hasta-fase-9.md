@@ -8,14 +8,14 @@ Este documento desarrolla las casillas abiertas del [plan principal](plan-wordpr
 
 ## Resumen de pendientes
 
-Hay **tres fases abiertas y 15 tareas principales** dentro de este alcance. Las fases 0, 1, 2, 3, 4, 5 y 6 figuran cerradas. Sus entregas se vuelven a probar cuando un cambio pueda afectarlas.
+Hay **dos fases abiertas y 11 tareas principales** dentro de este alcance. Las fases 0, 1, 2, 3, 4, 5, 6 y 7 figuran cerradas. Sus entregas se vuelven a probar cuando un cambio pueda afectarlas.
 
 | Orden | Fase | Tareas | Resultado que permite avanzar |
 |---|---|---:|---|
 | 1 | [3 · Edición visual](#fase-3) | Cerrada | Las once páginas se editan visualmente, validan bloques y restauran revisiones. |
 | 2 | [5 · Formularios](#fase-5) | Cerrada | Cada confirmación corresponde a un registro guardado y los reintentos no lo duplican. |
 | 3 | [6 · Páginas e idiomas](#fase-6) | Cerrada | Una página nueva y su traducción se crean, renombran y retiran desde WP Admin. |
-| 4 | [7 · Vista previa, caché y SEO](#fase-7) | 4 | Los borradores son privados y los cambios llegan a todas las vistas afectadas. |
+| 4 | [7 · Vista previa, caché y SEO](#fase-7) | Cerrada | Los borradores son privados y los cambios llegan a todas las vistas afectadas. |
 | 5 | [8 · Migración local](#fase-8) | 6 | WordPress es la única fuente editorial y se ha probado la restauración. |
 | 6 | [9 · Pruebas integrales](#fase-9) | 5 | Cada campo y recorrido crítico tiene evidencia reproducible en ES y EN. |
 
@@ -96,14 +96,14 @@ Hay **tres fases abiertas y 15 tareas principales** dentro de este alcance. Las 
 <a id="fase-7"></a>
 ## Fase 7 · Vista previa, publicación, caché y SEO
 
-**Estado de partida.** La ruta de vista previa activa Draft Mode y envía al inicio para ajustes o a la sección de ensayos para el resto. Ya existen un webhook y reglas de revalidación. Falta cubrir todo el ciclo de publicación y comprobar que una sesión pública nunca recibe borradores.
+**Estado actual.** Fase 7 verificada y cerrada. Las vistas previas usan enlaces HMAC de corta duración con aislamiento total, la revalidación cubre cambios/eliminaciones/medios/menús con reintento manual y la caída del CMS degrada de forma controlada.
 
-**Dónde revisar** · [Entrada a vista previa](../app/api/preview/route.ts) · [Salida](../app/api/exit-preview/route.ts) · [Webhook](../wordpress/lf-headless/includes/webhook.php) · [Revalidación](../app/api/revalidate/route.ts) · [SEO](../lib/seo.ts) · [Sitemap](../app/sitemap.ts) · [RSS](../app/rss.xml/route.ts)
+**Dónde revisar** · [Firmas preview](../lib/wp-preview.ts) · [Resiliencia](../lib/wp-resilience.ts) · [SEO meta](../lib/wp-seo-meta.ts) · [Entrada a vista previa](../app/api/preview/route.ts) · [Salida](../app/api/exit-preview/route.ts) · [Webhook](../wordpress/lf-headless/includes/webhook.php) · [Revalidación](../app/api/revalidate/route.ts) · [Sitemap](../app/sitemap.ts) · [RSS](../app/rss.xml/route.ts)
 
-- [ ] **7.1 · Aislar las vistas previas.** Incluir páginas, entradas, ajustes y colecciones. Las fichas sin URL propia se revisan dentro de su listado. Usar enlaces firmados de corta duración y validar permiso, objeto, idioma y destino. Impedir caché compartida, indexación y aumento de vistas. Probar la salida y el rechazo de enlaces caducados.
-- [ ] **7.2 · Actualizar todas las vistas afectadas.** Cubrir publicación, programación, cambio de URL, retirada, eliminación, medios, menús, términos, ajustes y traducciones. Invalidar la dirección anterior y la nueva, portada, listados, relacionados, RSS y sitemap según corresponda. Registrar fallos y permitir reintento autorizado desde WP Admin.
-- [ ] **7.3 · Completar los metadatos.** Priorizar Yoast por contenido y usar valores globales de WordPress cuando falten. Revisar título, descripción, URL canónica, enlaces entre idiomas, Open Graph, imágenes sociales, datos estructurados y robots. Incluir solo contenido público en RSS y sitemap. Mantener las consultas de Yoast en nodos individuales por compatibilidad con LocalWP.
-- [ ] **7.4 · Resolver caídas del CMS.** Acordar la vigencia máxima de la última versión pública válida. Si no existe una copia utilizable, responder con HTTP 503. Una retirada confirmada obliga a purgar la copia y conservar el vacío o 404. Mantener la regla de la fase 5 para los formularios.
+- [x] **7.1 · Aislar las vistas previas.** `lf_sign_preview_token` y `verifySignedPreviewToken` validan firma HMAC-SHA256, expiración, tipo, idioma y destino relativo seguro para `post`, `page`, `lf_service`, `lf_team`, `lf_resource` y ajustes (`site-settings`/`form-settings`), destacando fichas de colección (`preview_highlight`), con `Cache-Control: private, no-store`, `robots: noindex`, sin incremento de vistas y revocación/salida limpias.
+- [x] **7.2 · Actualizar todas las vistas afectadas.** `webhook.php` y `/api/revalidate` cubren publicación, programación, cambios de slug/URI (`oldSlug`/`oldPath`), retirada/eliminación, términos, medios, menús y ajustes; registran envíos y fallos en `lf_webhook_log` y ofrecen reintento autorizado en **Ajustes → LF Headless**.
+- [x] **7.3 · Completar los metadatos.** `buildWpSeoMetadata` prioriza Yoast por nodo individual (conservando listados sin `seo` por compatibilidad con LocalWP) y usa la identidad global de WordPress como respaldo; `sitemap.xml` y `rss.xml` incluyen únicamente contenido público publicado.
+- [x] **7.4 · Resolver caídas del CMS.** `withWpResilience` sirve la última instantánea pública válida dentro de la ventana acordada (`WP_STALE_WINDOW_MS`), responde con error 503 (`WpServiceUnavailableError` / `app/[locale]/error.tsx`) fuera de ventana y purga inmediatamente la copia al confirmarse una retirada o eliminación.
 
 **Salida.** Abrir dos sesiones independientes. En la primera, previsualizar un cambio y salir de la vista previa. En la segunda, comprobar que el borrador nunca fue público. Publicar, programar, renombrar y retirar el contenido. Cronometrar el cambio en las vistas afectadas sin recompilar. Simular la pérdida de un webhook y recuperar la actualización desde el panel. Anotar el tiempo observado y compararlo con el objetivo acordado.
 

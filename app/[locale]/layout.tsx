@@ -23,7 +23,8 @@ type Props = {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale } = await params;
   const msgs = (await import(`../../messages/${locale}.json`)).default as { metadata: { title: string; description: string } };
-  const settings = await getWpSiteSettings(locale === 'en' ? 'en' : 'es', { preview: (await draftMode()).isEnabled });
+  const isPreview = (await draftMode()).isEnabled;
+  const settings = await getWpSiteSettings(locale === 'en' ? 'en' : 'es', { preview: isPreview });
   const siteName = settings?.identity.name || msgs.metadata.title;
   const description = settings?.identity.description || msgs.metadata.description;
   const socialImage = settings?.identity.ogImageUrl;
@@ -47,17 +48,19 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     creator: siteName,
     publisher: siteName,
     metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000'),
-    robots: {
-      index: true,
-      follow: true,
-      googleBot: {
-        index: true,
-        follow: true,
-        'max-video-preview': -1,
-        'max-image-preview': 'large',
-        'max-snippet': -1,
-      },
-    },
+    robots: isPreview
+      ? { index: false, follow: false }
+      : {
+          index: true,
+          follow: true,
+          googleBot: {
+            index: true,
+            follow: true,
+            'max-video-preview': -1,
+            'max-image-preview': 'large',
+            'max-snippet': -1,
+          },
+        },
     alternates: {
       canonical: buildCanonical(locale, '/'),
       languages: {

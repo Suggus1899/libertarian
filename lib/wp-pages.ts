@@ -111,9 +111,42 @@ const PAGES_QUERY = `
   }
 `;
 
+const PAGES_PREVIEW_QUERY = `
+  query GetWpPagesPreview($language: LanguageCodeFilterEnum!) {
+    pages(first: 50, where: { language: $language }) {
+      nodes {
+        databaseId
+        slug
+        title
+        content
+        lfPageSectionsHtml
+        lfPageKey
+        lfPageData
+        lfPageDataVersion
+      }
+    }
+  }
+`;
+
 const SERVICES_QUERY = `
   query GetWpServices($language: LanguageCodeFilterEnum!, $after: String) {
     lfServices(first: 50, after: $after, where: { language: $language, status: PUBLISH, orderby: { field: MENU_ORDER, order: ASC } }) {
+      pageInfo { hasNextPage endCursor }
+      edges { cursor node {
+        databaseId status lfVisible language { slug }
+        lfRelated { databaseId slug title }
+        title
+        content
+        serviceNum
+        menuOrder
+      } }
+    }
+  }
+`;
+
+const SERVICES_PREVIEW_QUERY = `
+  query GetWpServicesPreview($language: LanguageCodeFilterEnum!, $after: String) {
+    lfServices(first: 50, after: $after, where: { language: $language, orderby: { field: MENU_ORDER, order: ASC } }) {
       pageInfo { hasNextPage endCursor }
       edges { cursor node {
         databaseId status lfVisible language { slug }
@@ -148,6 +181,27 @@ const TEAM_QUERY = `
   }
 `;
 
+const TEAM_PREVIEW_QUERY = `
+  query GetWpTeamPreview($language: LanguageCodeFilterEnum!, $after: String) {
+    lfTeamMembers(first: 50, after: $after, where: { language: $language, orderby: { field: MENU_ORDER, order: ASC } }) {
+      pageInfo { hasNextPage endCursor }
+      edges { cursor node {
+        databaseId status lfVisible language { slug }
+        lfRelated { databaseId slug title }
+        title
+        content
+        memberRole
+        menuOrder
+        featuredImage {
+          node {
+            sourceUrl altText
+          }
+        }
+      } }
+    }
+  }
+`;
+
 const RESOURCES_QUERY = `
   query GetWpResources($language: LanguageCodeFilterEnum!, $after: String) {
     lfResources(first: 50, after: $after, where: { language: $language, status: PUBLISH, orderby: { field: MENU_ORDER, order: ASC } }) {
@@ -162,6 +216,32 @@ const RESOURCES_QUERY = `
         resourceFileUrl
         menuOrder
       } }
+    }
+  }
+`;
+
+const RESOURCES_PREVIEW_QUERY = `
+  query GetWpResourcesPreview($language: LanguageCodeFilterEnum!, $after: String) {
+    lfResources(first: 50, after: $after, where: { language: $language, orderby: { field: MENU_ORDER, order: ASC } }) {
+      pageInfo { hasNextPage endCursor }
+      edges { cursor node {
+        databaseId status lfVisible language { slug }
+        lfRelated { databaseId slug title }
+        title
+        content
+        resourceFormat
+        resourceSize
+        resourceFileUrl
+        menuOrder
+      } }
+    }
+  }
+`;
+
+const SINGLE_PAGE_SEO_QUERY = `
+  query GetSinglePageSeo($id: ID!) {
+    page(id: $id, idType: DATABASE_ID) {
+      seo { title metaDesc }
     }
   }
 `;
@@ -210,15 +290,15 @@ interface WpPageFetchResult {
   error?: WpClientErrorCode;
 }
 
-async function fetchWpPagesMap(locale: WpLocale): Promise<WpPageFetchResult> {
+async function fetchWpPagesMap(locale: WpLocale, preview = false): Promise<WpPageFetchResult> {
   const map = new Map<string, WpPageNode>();
   if (!isWordPressConfigured()) return { pages: map, status: 'unconfigured' };
 
   try {
     const data = await wpQuery<{ pages?: { nodes?: WpPageNode[] } }>(
-      PAGES_QUERY,
+      preview ? PAGES_PREVIEW_QUERY : PAGES_QUERY,
       { language: toWpLanguageEnum(locale) },
-      { tags: ['wp-pages', `wp-pages-${locale}`] },
+      preview ? { preview: true } : { tags: ['wp-pages', `wp-pages-${locale}`] },
     );
     const nodes = data.pages?.nodes;
     if (!Array.isArray(nodes)) {
@@ -239,12 +319,36 @@ async function fetchWpPagesMap(locale: WpLocale): Promise<WpPageFetchResult> {
   }
 }
 
+export async function getWpSinglePageSeo(
+  databaseId: number,
+  options: { preview?: boolean } = {},
+): Promise<{ seoTitle: string | null; seoDescription: string | null }> {
+  if (!isWordPressConfigured() || !Number.isInteger(databaseId) || databaseId <= 0) {
+    return { seoTitle: null, seoDescription: null };
+  }
+  try {
+    const data = await wpQuery<{ page?: { seo?: { title?: string | null; metaDesc?: string | null } | null } | null }>(
+      SINGLE_PAGE_SEO_QUERY,
+      { id: databaseId },
+      options.preview ? { preview: true } : { tags: ['wp-pages', `wp-page-${databaseId}`] },
+    );
+    return {
+      seoTitle: data.page?.seo?.title?.trim() || null,
+      seoDescription: data.page?.seo?.metaDesc?.trim() || null,
+    };
+  } catch {
+    return { seoTitle: null, seoDescription: null };
+  }
+}
+
 export async function getWpPageData<T extends Record<string, unknown>>(
   locale: string,
   pageKey: WpPageKey,
   fallback: T,
+  options: { preview?: boolean } = {},
 ): Promise<
   T & {
+    wpDatabaseId: number | null;
     wpContentHtml: string | null;
     wpTitle: string | null;
     wpStatus: WpPageDataStatus;
@@ -253,7 +357,7 @@ export async function getWpPageData<T extends Record<string, unknown>>(
   }
 > {
   const safeLocale = normalizeLocale(locale);
-  const fetched = await fetchWpPagesMap(safeLocale);
+  const fetched = await fetchWpPagesMap(safeLocale, Boolean(options.preview));
   const node = fetched.pages.get(pageKey);
 
   let parsed: Record<string, unknown> = {};
@@ -290,6 +394,7 @@ export async function getWpPageData<T extends Record<string, unknown>>(
   const merged = mergeDeep(fallback, parsed);
   return {
     ...merged,
+    wpDatabaseId: node?.databaseId ?? null,
     wpContentHtml: node?.lfPageSectionsHtml?.trim() || node?.content?.trim() || null,
     wpTitle: node?.title?.trim() || null,
     wpStatus: pageStatus,
@@ -299,22 +404,39 @@ export async function getWpPageData<T extends Record<string, unknown>>(
 }
 
 async function collection<T extends PublicNode>(
-  query: string, field: string, tag: string, locale: WpLocale, limit: number,
+  query: string,
+  field: string,
+  tag: string,
+  locale: WpLocale,
+  limit: number,
+  preview = false,
 ) {
   const nodes: T[] = [];
   const tags = ['wp-pages', 'wp-' + tag, 'wp-' + tag + '-' + locale, 'wp-posts'];
-  for await (const { node } of publicEdges<T>(query, field, locale, tags)) {
+  for await (const { node } of publicEdges<T>(query, field, locale, tags, null, { preview })) {
     nodes.push(node);
     if (nodes.length >= limit) break;
   }
   return nodes;
 }
 
-export async function getWpServices(locale: string, limit = Infinity): Promise<ServiceItem[]> {
+export async function getWpServices(
+  locale: string,
+  limit = Infinity,
+  options: { preview?: boolean } = {},
+): Promise<ServiceItem[]> {
   const safeLocale = normalizeLocale(locale);
+  const isPreview = Boolean(options.preview);
 
   if (isWordPressConfigured()) {
-    const nodes = await collection<WpServiceNode>(SERVICES_QUERY, 'lfServices', 'services', safeLocale, limit);
+    const nodes = await collection<WpServiceNode>(
+      isPreview ? SERVICES_PREVIEW_QUERY : SERVICES_QUERY,
+      'lfServices',
+      'services',
+      safeLocale,
+      limit,
+      isPreview,
+    );
     return nodes.map((node, idx) => ({
       id: node.databaseId,
       related: node.lfRelated,
@@ -335,11 +457,23 @@ export async function getWpServices(locale: string, limit = Infinity): Promise<S
   }));
 }
 
-export async function getWpTeam(locale: string, limit = Infinity): Promise<TeamMemberItem[]> {
+export async function getWpTeam(
+  locale: string,
+  limit = Infinity,
+  options: { preview?: boolean } = {},
+): Promise<TeamMemberItem[]> {
   const safeLocale = normalizeLocale(locale);
+  const isPreview = Boolean(options.preview);
 
   if (isWordPressConfigured()) {
-    const nodes = await collection<WpTeamNode>(TEAM_QUERY, 'lfTeamMembers', 'team', safeLocale, limit);
+    const nodes = await collection<WpTeamNode>(
+      isPreview ? TEAM_PREVIEW_QUERY : TEAM_QUERY,
+      'lfTeamMembers',
+      'team',
+      safeLocale,
+      limit,
+      isPreview,
+    );
     return nodes.map((node) => ({
       id: node.databaseId,
       related: node.lfRelated,
@@ -362,11 +496,23 @@ export async function getWpTeam(locale: string, limit = Infinity): Promise<TeamM
   }));
 }
 
-export async function getWpResources(locale: string, limit = Infinity): Promise<ResourceItem[]> {
+export async function getWpResources(
+  locale: string,
+  limit = Infinity,
+  options: { preview?: boolean } = {},
+): Promise<ResourceItem[]> {
   const safeLocale = normalizeLocale(locale);
+  const isPreview = Boolean(options.preview);
 
   if (isWordPressConfigured()) {
-    const nodes = await collection<WpResourceNode>(RESOURCES_QUERY, 'lfResources', 'resources', safeLocale, limit);
+    const nodes = await collection<WpResourceNode>(
+      isPreview ? RESOURCES_PREVIEW_QUERY : RESOURCES_QUERY,
+      'lfResources',
+      'resources',
+      safeLocale,
+      limit,
+      isPreview,
+    );
     return nodes.map((node) => ({
       id: node.databaseId,
       related: node.lfRelated,
