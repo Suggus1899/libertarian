@@ -888,11 +888,31 @@ function lf_render_page_metabox( WP_Post $post ) {
 	<div class="lf-meta-field">
 		<h3><?php echo esc_html( lf_admin_text( 'Contenido editable de la página', 'Editable page content' ) ); ?></h3>
 		<p class="description"><?php echo esc_html( lf_admin_text( 'Edite los textos con campos visuales. Las listas se pueden añadir, duplicar y reordenar. El contenido anterior se conserva automáticamente.', 'Edit copy with visual fields. Lists can be added, duplicated and reordered. Existing content is preserved automatically.' ) ); ?></p>
+		<?php
+		$migrated_done  = (bool) get_option( 'lf_migration_phase8_completed', '' );
+		$has_vis_blocks = false !== strpos( (string) $post->post_content, '<!-- wp:lf/page-section' );
+		$conflict_info  = ( '' !== $key && function_exists( 'lf_migration_validate_page_data' ) )
+			? lf_migration_validate_page_data( $key, $post )
+			: array( 'valid' => true, 'reason' => '' );
+		?>
+		<?php if ( ! $conflict_info['valid'] ) : ?>
+			<div class="notice notice-warning inline" role="alert"><p>
+				<?php echo esc_html( sprintf( lf_admin_text( 'Conflicto detectado en datos anteriores (%s). Corrige los campos abajo y guarda antes de convertir.', 'Conflict detected in previous data (%s). Fix the fields below and save before converting.' ), $conflict_info['reason'] ) ); ?>
+			</p></div>
+		<?php endif; ?>
 		<?php if ( empty( $key ) ) : ?>
 			<p><?php echo esc_html( lf_admin_text( 'Guarde primero la página para asignarle un identificador editorial.', 'Save the page first to assign its editorial identifier.' ) ); ?></p>
 		<?php elseif ( empty( $data ) ) : ?>
 			<p><?php echo esc_html( lf_admin_text( 'Esta página aún no tiene datos estructurados. Puede añadir contenido en el editor de bloques o restaurar los datos migrados.', 'This page has no structured data yet. Add content in the block editor or restore the migrated data.' ) ); ?></p>
 		<?php else : ?>
+			<?php $collapse_legacy = ( $migrated_done && $has_vis_blocks && $conflict_info['valid'] ); ?>
+			<?php if ( $collapse_legacy ) : ?>
+				<div class="notice notice-success inline"><p>
+					<?php echo esc_html( lf_admin_text( 'Página gestionada en WordPress con bloques visuales de Gutenberg.', 'Page managed in WordPress with Gutenberg visual blocks.' ) ); ?>
+				</p></div>
+				<details class="lf-legacy-fields-details" style="margin-top:0.5rem;">
+					<summary><?php echo esc_html( lf_admin_text( 'Campos estructurados de respaldo (solo referencia/recuperación)', 'Structured backup fields (reference/recovery only)' ) ); ?></summary>
+			<?php endif; ?>
 			<div class="lf-page-data-editor" data-lf-page-data-editor>
 				<?php foreach ( $data as $section_key => $section_value ) : ?>
 					<?php
@@ -908,6 +928,9 @@ function lf_render_page_metabox( WP_Post $post ) {
 					<?php echo esc_html( lf_admin_text( 'Convertir campos en bloques visuales (conservando datos y bloques contiguos)', 'Convert fields into visual blocks (preserving data and adjacent blocks)' ) ); ?>
 				</button>
 			</p>
+			<?php if ( $collapse_legacy ) : ?>
+				</details>
+			<?php endif; ?>
 		<?php endif; ?>
 		<?php if ( is_array( $notice ) && 'lf_page_data' === ( $notice['field'] ?? '' ) ) : ?>
 			<div class="notice notice-error inline" role="alert"><p><?php echo esc_html( $notice['message'] ); ?></p></div>

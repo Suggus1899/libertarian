@@ -324,6 +324,16 @@ async function main() {
   loadEnvLocal();
 
   const dryRun = process.argv.includes('--dry-run');
+  const allowSeed = process.argv.includes('--allow-initial-seed');
+  const forceOverwrite = process.argv.includes('--force-overwrite-seed');
+
+  if (!dryRun && !allowSeed) {
+    console.error(
+      'Migración bloqueada: WordPress ya es la fuente editorial única tras la fase 8. ' +
+      'Usa --dry-run para inspeccionar o pasa --allow-initial-seed --force-overwrite-seed solo en una instancia vacía nueva.',
+    );
+    process.exit(1);
+  }
   const es = loadMessages('es');
   const en = loadMessages('en');
 
@@ -374,6 +384,14 @@ async function main() {
     throw new Error(
       `Polylang debe estar activo con idiomas 'es' y 'en'. Detectado: ${JSON.stringify(health)}`,
     );
+  }
+  if (!forceOverwrite) {
+    const existingHome = await wp.findBySlug('page', 'inicio');
+    if (existingHome) {
+      throw new Error(
+        'Ya existen páginas migradas en WordPress. Pasa --force-overwrite-seed solo si deseas sobrescribirlas intencionalmente.',
+      );
+    }
   }
   console.log('Health OK:', health);
 

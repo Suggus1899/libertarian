@@ -21,7 +21,7 @@ async function loadEssaysPageData(locale: string) {
 
   return getWpPageData(safeLocale, 'ensayos', {
     essaysPage: msgs.essaysPage,
-  });
+  }, { strictCms: true });
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

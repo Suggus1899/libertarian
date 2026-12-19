@@ -16,7 +16,7 @@ async function loadTermsPageData(locale: string) {
     metadata: { description: string };
     termsPage: { pageTitle: string; eyebrow: string; h1: string; content: string[] };
   };
-  const data = await getWpPageData(safeLocale, 'terminos', { termsPage: msgs.termsPage });
+  const data = await getWpPageData(safeLocale, 'terminos', { termsPage: msgs.termsPage }, { strictCms: true });
   return { data, fallbackIntro: msgs.metadata.description };
 }
 

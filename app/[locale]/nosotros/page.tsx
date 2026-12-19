@@ -39,11 +39,11 @@ async function loadAboutData(locale: string) {
     getWpPageData(safeLocale, 'nosotros', {
       aboutPage: { ...msgs.aboutPage, valueOrder: ['research', 'debate', 'advice', 'network'] },
       values: msgs.about.values,
-    }),
+    }, { strictCms: true }),
     getWpPageData(safeLocale, 'home', {
       features: msgs.features,
       about: msgs.about,
-    }),
+    }, { strictCms: true }),
   ]);
 
   return { aboutPageData, homeData };

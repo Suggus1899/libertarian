@@ -45,6 +45,7 @@ require_once LF_HEADLESS_PATH . 'includes/forms.php';
 require_once LF_HEADLESS_PATH . 'includes/i18n-pages.php';
 require_once LF_HEADLESS_PATH . 'includes/translator.php';
 require_once LF_HEADLESS_PATH . 'includes/webhook.php';
+require_once LF_HEADLESS_PATH . 'includes/migration.php';
 
 /**
  * Lee un ajuste desde constante de wp-config.php o desde wp_options.

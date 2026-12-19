@@ -25,7 +25,7 @@ async function loadDonatePageData(locale: string) {
       cta: string;
     };
   };
-  return getWpPageData(safeLocale, 'donar', { donatePage: msgs.donatePage });
+  return getWpPageData(safeLocale, 'donar', { donatePage: msgs.donatePage }, { strictCms: true });
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

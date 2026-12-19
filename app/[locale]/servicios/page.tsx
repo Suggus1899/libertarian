@@ -31,7 +31,7 @@ async function loadServicesPageData(locale: string, preview = false) {
       servicesPage: msgs.servicesPage,
       servicesHeader: { request: msgs.services.request },
     },
-    { preview },
+    { preview, strictCms: true },
   );
 }
 

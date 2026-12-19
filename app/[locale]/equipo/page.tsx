@@ -23,7 +23,7 @@ async function loadTeamPageData(locale: string, preview = false) {
   const msgs = (await import(`../../../messages/${safeLocale}.json`)).default as {
     teamPage: { pageTitle: string; eyebrow: string; h1: string; intro: string };
   };
-  return getWpPageData(safeLocale, 'equipo', { teamPage: msgs.teamPage }, { preview });
+  return getWpPageData(safeLocale, 'equipo', { teamPage: msgs.teamPage }, { preview, strictCms: true });
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

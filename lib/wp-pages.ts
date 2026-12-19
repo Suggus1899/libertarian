@@ -341,11 +341,28 @@ export async function getWpSinglePageSeo(
   }
 }
 
+function blankFallbackSkeleton<T>(value: T): T {
+  if (typeof value === 'string') return '' as T;
+  if (Array.isArray(value)) return [] as T;
+  if (isPlainObject(value)) {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (k === 'featuredCount') {
+        out[k] = v;
+      } else {
+        out[k] = blankFallbackSkeleton(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
+}
+
 export async function getWpPageData<T extends Record<string, unknown>>(
   locale: string,
   pageKey: WpPageKey,
   fallback: T,
-  options: { preview?: boolean } = {},
+  options: { preview?: boolean; strictCms?: boolean } = {},
 ): Promise<
   T & {
     wpDatabaseId: number | null;
@@ -391,7 +408,15 @@ export async function getWpPageData<T extends Record<string, unknown>>(
     pageStatus = 'retired';
   }
 
-  const merged = mergeDeep(fallback, parsed);
+  const base =
+    options.strictCms &&
+    isWordPressConfigured() &&
+    fetched.status !== 'connection_error' &&
+    fetched.status !== 'unconfigured'
+      ? blankFallbackSkeleton(fallback)
+      : fallback;
+
+  const merged = mergeDeep(base, parsed);
   return {
     ...merged,
     wpDatabaseId: node?.databaseId ?? null,

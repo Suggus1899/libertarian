@@ -18,7 +18,7 @@ async function loadSubscribePageData(locale: string) {
   const msgs = (await import(`../../../messages/${safeLocale}.json`)).default as {
     subscribePage: { pageTitle: string; eyebrow: string; h1: string; intro: string };
   };
-  return getWpPageData(safeLocale, 'suscribirse', { subscribePage: msgs.subscribePage });
+  return getWpPageData(safeLocale, 'suscribirse', { subscribePage: msgs.subscribePage }, { strictCms: true });
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

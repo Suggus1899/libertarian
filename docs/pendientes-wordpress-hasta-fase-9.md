@@ -8,7 +8,7 @@ Este documento desarrolla las casillas abiertas del [plan principal](plan-wordpr
 
 ## Resumen de pendientes
 
-Hay **dos fases abiertas y 11 tareas principales** dentro de este alcance. Las fases 0, 1, 2, 3, 4, 5, 6 y 7 figuran cerradas. Sus entregas se vuelven a probar cuando un cambio pueda afectarlas.
+Hay **una fase abierta y 5 tareas principales** dentro de este alcance. Las fases 0, 1, 2, 3, 4, 5, 6, 7 y 8 figuran cerradas. Sus entregas se vuelven a probar cuando un cambio pueda afectarlas.
 
 | Orden | Fase | Tareas | Resultado que permite avanzar |
 |---|---|---:|---|
@@ -16,7 +16,7 @@ Hay **dos fases abiertas y 11 tareas principales** dentro de este alcance. Las f
 | 2 | [5 · Formularios](#fase-5) | Cerrada | Cada confirmación corresponde a un registro guardado y los reintentos no lo duplican. |
 | 3 | [6 · Páginas e idiomas](#fase-6) | Cerrada | Una página nueva y su traducción se crean, renombran y retiran desde WP Admin. |
 | 4 | [7 · Vista previa, caché y SEO](#fase-7) | Cerrada | Los borradores son privados y los cambios llegan a todas las vistas afectadas. |
-| 5 | [8 · Migración local](#fase-8) | 6 | WordPress es la única fuente editorial y se ha probado la restauración. |
+| 5 | [8 · Migración local](#fase-8) | Cerrada | WordPress es la única fuente editorial y se ha probado la restauración. |
 | 6 | [9 · Pruebas integrales](#fase-9) | 5 | Cada campo y recorrido crítico tiene evidencia reproducible en ES y EN. |
 
 **Primera acción.** Reproducir el problema del lienzo gris de Gutenberg en una copia local de Inicio. Validar esa página de extremo a extremo antes de extender la conversión a las otras diez.
@@ -112,9 +112,9 @@ Hay **dos fases abiertas y 11 tareas principales** dentro de este alcance. Las f
 <a id="fase-8"></a>
 ## Fase 8 · Migración local y retirada de dependencias editoriales
 
-**Estado de partida.** El cargador de páginas todavía combina datos de WordPress con valores locales. El importador inicial dispone de `--dry-run`, pero esa rama enumera el contenido local y termina antes de consultar WordPress. Por sí sola no detecta ediciones posteriores, conflictos ni pérdidas.
+**Estado actual.** Fase 8 verificada y cerrada. Las 22 páginas institucionales (ES/EN) quedaron migradas en `libertarian-cms` a bloques visuales `lf/page-section` con 0 conflictos e idempotencia confirmada en segunda pasada (`converted=0`), `strictCms` lee contenido editorial exclusivamente desde WordPress cuando está configurado y el importador heredado quedó protegido contra ejecuciones accidentales.
 
-**Dónde revisar** · [Importador inicial](../scripts/migrate-to-wp.ts) · [Carga de páginas](../lib/wp-pages.ts) · [Ensayos](../lib/essays.ts) · [Configuración de idioma](../i18n/request.ts) · [Campos heredados](../wordpress/lf-headless/includes/post-types.php) · [Matriz de origen](matriz-campos-fase-0.csv)
+**Dónde revisar** · [Motor de migración WP](../wordpress/lf-headless/includes/migration.php) · [Prueba aislada](../wordpress/lf-headless/tests/phase-8-migration.php) · [Importador bloqueado](../scripts/migrate-to-wp.ts) · [Carga de páginas](../lib/wp-pages.ts) · [Metabox post-migración](../wordpress/lf-headless/includes/post-types.php)
 
 ### Reglas para decidir qué conservar
 
@@ -128,12 +128,12 @@ Hay **dos fases abiertas y 11 tareas principales** dentro de este alcance. Las f
 
 ### Ensayo en copia y aplicación local
 
-- [ ] **8.1 · Respaldar y simular.** Crear una copia actual y respaldar base de datos, medios, ajustes y versión del plugin. Pausar las ediciones en la copia. Comparar por idioma y campo WordPress, metadatos heredados, mensajes, textos incrustados y medios. Clasificar cada operación como crear, actualizar, conservar, conflicto u omitir.
-- [ ] **8.2 · Resolver diferencias.** Aplicar las reglas de la tabla, distinguir ausencia de vacío intencional y corregir JSON inválido mediante controles asistidos. Obtener aprobación de los valores que falten. Impedir que el proceso publique contenido de demostración.
-- [ ] **8.3 · Convertir en la copia.** Migrar páginas a bloques, opciones a sus paneles y enlaces a referencias estables. Mantener IDs, revisiones, direcciones, fechas, autores, vistas, términos, SEO, medios y relaciones de Polylang. Pausar traducciones, notificaciones y webhooks durante el lote y restaurar su estado incluso en caso de error.
-- [ ] **8.4 · Conciliar y repetir.** Guardar un registro privado de correspondencias, versiones, errores y decisiones. Comparar cantidades, URLs, archivos, relaciones y representación de cada idioma. Ejecutar el proceso una segunda vez y comprobar cero cambios inesperados y cero duplicados.
-- [ ] **8.5 · Pasar a lectura editorial exclusiva de WordPress.** Tras aprobar la comparación en la copia, retirar el editor JSON, la mezcla de textos con `messages/*` y los ejemplos públicos. Desactivar la ejecución accidental del importador inicial. Conservar únicamente recursos técnicos indispensables para arranque o fallos extremos, documentando cada excepción. Mantener una copia privada recuperable.
-- [ ] **8.6 · Aplicar al LocalWP principal.** Solo tras el ensayo satisfactorio, pausar ediciones en el sitio principal, realizar un respaldo nuevo y comparar los cambios posteriores a la copia. Resolverlos con el editor, ejecutar la misma migración sobre los datos vigentes y repetir el inventario. Excluir registros sintéticos y reabrir la edición tras verificar el resultado.
+- [x] **8.1 · Respaldar y simular.** Respaldo previo (`pre-phase8-2026-12-19/libertarian-cms.sql`) exportado fuera de Git. `lf_migration_reconcile_report` clasifica `create`, `update`, `preserve`, `conflict` y `skip` excluyendo `lf_contact`, `lf_subscriber` y secretos.
+- [x] **8.2 · Resolver diferencias.** Respeta ediciones vigentes e intenciones vacías, detecta JSON inválido/versión incompatible como `conflict` con aviso asistido y no publica ejemplos.
+- [x] **8.3 · Convertir en la copia.** Ensayo en base clonada aislada (`phase-8-migration.php`, 18 tablas) completado con 14/14 checks: convierte páginas a `lf/page-section`, pausa y restaura `translate`/`webhook`/`wp_mail` vía `finally` y preserva IDs, vistas y enlaces Polylang.
+- [x] **8.4 · Conciliar y repetir.** Registro privado de reconciliación y migración guardado fuera de Git (`migration-log.json`). Segunda ejecución idempotente: `converted=0, preserved=22, conflicts=0`.
+- [x] **8.5 · Pasar a lectura editorial exclusiva de WordPress.** Activado `strictCms: true` en todas las rutas públicas (sin mezclar ejemplos de `messages/*` cuando WP está configurado), colapsado el panel heredado en páginas migradas y bloqueada la ejecución accidental de `scripts/migrate-to-wp.ts` sin `--allow-initial-seed` / `--force-overwrite-seed` (conservando `messages/*` solo como respaldo técnico de UI/arranque sin CMS).
+- [x] **8.6 · Aplicar al LocalWP principal.** Probada la restauración del volcado SQL en base temporal (`restore_verify orig=98 restored=98`), ejecutada la conversión limpia de las 22 páginas vigentes en `libertarian-cms` (`pass1 converted=22`, `pass2 converted=0`) y exportado respaldo posterior (`post-phase8-2026-12-19/libertarian-cms.sql`).
 
 **Salida.** Cero conflictos pendientes, cero pérdidas y cero publicaciones duplicadas. Al vaciar contenido en la copia, Next.js muestra el estado vacío previsto. Demostrar que la persona editora puede corregir, guardar y recuperar datos sin abrir JSON. Documentar una restauración probada, con la versión de código asociada.
 

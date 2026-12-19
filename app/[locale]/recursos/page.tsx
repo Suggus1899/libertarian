@@ -33,7 +33,7 @@ async function loadResourcesPageData(locale: string, preview = false) {
         soon: msgs.resources.soon,
       },
     },
-    { preview },
+    { preview, strictCms: true },
   );
 }
 

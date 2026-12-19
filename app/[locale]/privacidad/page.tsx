@@ -16,7 +16,7 @@ async function loadPrivacyPageData(locale: string) {
     metadata: { description: string };
     privacyPage: { pageTitle: string; eyebrow: string; h1: string; content: string[] };
   };
-  const data = await getWpPageData(safeLocale, 'privacidad', { privacyPage: msgs.privacyPage });
+  const data = await getWpPageData(safeLocale, 'privacidad', { privacyPage: msgs.privacyPage }, { strictCms: true });
   return { data, fallbackIntro: msgs.metadata.description };
 }
 

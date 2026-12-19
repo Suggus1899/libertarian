@@ -44,7 +44,7 @@ async function loadHomePageData(locale: string, preview = false) {
         about: msgs.about,
         cta: msgs.cta,
       },
-      { preview },
+      { preview, strictCms: true },
     ),
     getWpPageData(
       safeLocale,
@@ -59,7 +59,7 @@ async function loadHomePageData(locale: string, preview = false) {
           featuredIds: [] as number[],
         },
       },
-      { preview },
+      { preview, strictCms: true },
     ),
     getWpPageData(
       safeLocale,
@@ -74,7 +74,7 @@ async function loadHomePageData(locale: string, preview = false) {
           featuredIds: [] as number[],
         },
       },
-      { preview },
+      { preview, strictCms: true },
     ),
   ]);
 

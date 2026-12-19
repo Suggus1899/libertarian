@@ -28,7 +28,7 @@ async function loadContactPageData(locale: string) {
       serviceOptions: string[];
     };
   };
-  return getWpPageData(safeLocale, 'contacto', { contactPage: msgs.contactPage });
+  return getWpPageData(safeLocale, 'contacto', { contactPage: msgs.contactPage }, { strictCms: true });
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
