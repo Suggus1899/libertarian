@@ -2,10 +2,12 @@ import { setRequestLocale } from 'next-intl/server';
 import { Metadata } from 'next';
 import { PageHero } from '@/components/PageHero';
 import { Button } from '@/components/Button';
+import { WpPageContent } from '@/components/WpPageContent';
 import type { FeaturesData } from '@/components/Features';
 import type { AboutPreviewData } from '@/components/AboutPreview';
 import { renderRichInline } from '@/lib/rich-text';
 import { buildAlternates } from '@/lib/seo';
+import { getWpPageSectionsHtml } from '@/lib/wp-page-content';
 import { getWpPageData } from '@/lib/wp-pages';
 
 type Props = {
@@ -35,7 +37,7 @@ async function loadAboutData(locale: string) {
 
   const [aboutPageData, homeData] = await Promise.all([
     getWpPageData(safeLocale, 'nosotros', {
-      aboutPage: msgs.aboutPage,
+      aboutPage: { ...msgs.aboutPage, valueOrder: ['research', 'debate', 'advice', 'network'] },
       values: msgs.about.values,
     }),
     getWpPageData(safeLocale, 'home', {
@@ -63,6 +65,7 @@ export default async function AboutPage({ params }: Props) {
 
   const { aboutPageData, homeData } = await loadAboutData(locale);
   const ap = aboutPageData.aboutPage;
+  const visualLayout = getWpPageSectionsHtml(aboutPageData.wpContentHtml);
 
   const values = [
     {
@@ -86,6 +89,8 @@ export default async function AboutPage({ params }: Props) {
       description: aboutPageData.values.network.description,
     },
   ];
+
+  if (visualLayout) return <WpPageContent html={visualLayout} />;
 
   return (
     <>
@@ -117,9 +122,9 @@ export default async function AboutPage({ params }: Props) {
           </div>
 
           <div className="mt-12 grid gap-6 sm:grid-cols-2">
-            {values.map(({ key, title, description }) => (
+            {ap.valueOrder.flatMap((id) => values.filter((value) => value.key === id)).map(({ key, title, description }, index) => (
               <div
-                key={key}
+                key={`${key}-${index}`}
                 className="relative border border-gris-brd bg-gris-bg p-6 sm:p-8"
               >
                 <span className="absolute left-0 top-0 h-full w-[3px] bg-dorado" />

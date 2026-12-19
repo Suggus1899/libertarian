@@ -59,6 +59,7 @@ interface WpPageNode {
   slug: string | null;
   title: string | null;
   content: string | null;
+  lfPageSectionsHtml?: string | null;
   lfPageKey: string | null;
   lfPageData: string | null;
   lfPageDataVersion: number | null;
@@ -99,6 +100,7 @@ const PAGES_QUERY = `
         slug
         title
         content
+        lfPageSectionsHtml
         lfPageKey
         lfPageData
         lfPageDataVersion
@@ -176,7 +178,7 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 function mergeDeep<T>(base: T, override: unknown): T {
   if (override === undefined || override === null) return base;
   if (Array.isArray(base)) {
-    return (Array.isArray(override) && override.length > 0 ? override : base) as T;
+    return (Array.isArray(override) ? override : base) as T;
   }
   if (isPlainObject(base) && isPlainObject(override)) {
     const out: Record<string, unknown> = { ...base };
@@ -280,7 +282,7 @@ export async function getWpPageData<T extends Record<string, unknown>>(
   const merged = mergeDeep(fallback, parsed);
   return {
     ...merged,
-    wpContentHtml: node?.content?.trim() || null,
+    wpContentHtml: node?.lfPageSectionsHtml?.trim() || node?.content?.trim() || null,
     wpTitle: node?.title?.trim() || null,
     wpStatus: pageStatus,
     wpDataVersion: node?.lfPageDataVersion ?? null,

@@ -3,7 +3,9 @@ import { Metadata } from 'next';
 import { draftMode } from 'next/headers';
 import { PageHero } from '@/components/PageHero';
 import { ContactForm } from '@/components/ContactForm';
+import { WpPageContent } from '@/components/WpPageContent';
 import { buildAlternates } from '@/lib/seo';
+import { getWpPageSectionsHtml } from '@/lib/wp-page-content';
 import { getWpPageData } from '@/lib/wp-pages';
 import { getWpSiteSettings } from '@/lib/wp-site-settings';
 
@@ -46,6 +48,20 @@ export default async function ContactPage({ params }: Props) {
   const cp = data.contactPage;
   const settings = await getWpSiteSettings(locale === 'en' ? 'en' : 'es', { preview: (await draftMode()).isEnabled });
   const contactEmail = settings?.identity.contactEmail ?? 'info@libertarianforum.org';
+  const visualLayout = getWpPageSectionsHtml(data.wpContentHtml);
+
+  if (visualLayout) {
+    return (
+      <>
+        <WpPageContent html={visualLayout} />
+        <section className="bg-blanco px-6 py-16 lg:px-14">
+          <div className="mx-auto max-w-3xl">
+            <ContactForm formTitle={cp.formTitle} serviceOptions={cp.serviceOptions} />
+          </div>
+        </section>
+      </>
+    );
+  }
 
   return (
     <>

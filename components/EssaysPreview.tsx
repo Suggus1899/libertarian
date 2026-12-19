@@ -12,6 +12,8 @@ export interface EssaysSectionData {
   h2?: string;
   description?: string;
   cta?: string;
+  featuredCount?: number;
+  featuredIds?: number[];
 }
 
 export function EssaysPreview({
@@ -22,7 +24,8 @@ export function EssaysPreview({
   section?: EssaysSectionData;
 }) {
   const t = useTranslations('essays');
-  const preview = items.slice(0, 3);
+  const featuredCount = Math.min(12, Math.max(1, section?.featuredCount ?? 3));
+  const preview = items.slice(0, featuredCount);
 
   return (
     <section className="bg-gris-bg px-6 py-24 lg:px-14">

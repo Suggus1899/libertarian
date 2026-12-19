@@ -3,8 +3,10 @@ import { Metadata } from 'next';
 import { Suspense } from 'react';
 import { PageHero } from '@/components/PageHero';
 import { EssaysList } from '@/components/EssaysList';
+import { WpPageContent } from '@/components/WpPageContent';
 import { getEssays } from '@/lib/essays';
 import { buildAlternates } from '@/lib/seo';
+import { getWpPageSectionsHtml } from '@/lib/wp-page-content';
 import { getWpPageData } from '@/lib/wp-pages';
 
 type Props = {
@@ -42,6 +44,11 @@ export default async function EssaysPage({ params }: Props) {
   setRequestLocale(locale);
 
   const [data, items] = await Promise.all([loadEssaysPageData(locale), getEssays(locale)]);
+  const visualLayout = getWpPageSectionsHtml(data.wpContentHtml);
+
+  if (visualLayout) {
+    return <><WpPageContent html={visualLayout} /><Suspense fallback={null}><EssaysList items={items} /></Suspense></>;
+  }
 
   return (
     <>

@@ -2,8 +2,10 @@ import { setRequestLocale } from 'next-intl/server';
 import { Metadata } from 'next';
 import Image from 'next/image';
 import { PageHero } from '@/components/PageHero';
+import { WpPageContent } from '@/components/WpPageContent';
 import { Users } from 'lucide-react';
 import { buildAlternates } from '@/lib/seo';
+import { getWpPageSectionsHtml } from '@/lib/wp-page-content';
 import { getWpPageData, getWpTeam } from '@/lib/wp-pages';
 
 type Props = {
@@ -33,6 +35,31 @@ export default async function TeamPage({ params }: Props) {
   setRequestLocale(locale);
 
   const [data, members] = await Promise.all([loadTeamPageData(locale), getWpTeam(locale)]);
+  const visualLayout = getWpPageSectionsHtml(data.wpContentHtml);
+
+  if (visualLayout) {
+    return (
+      <>
+        <WpPageContent html={visualLayout} />
+        <section className="bg-blanco px-6 py-16 lg:px-14">
+          <div className="mx-auto grid max-w-6xl gap-6 md:grid-cols-2">
+            {members.map((member) => (
+              <article key={member.id} className="flex gap-6 border border-gris-brd bg-gris-bg p-6 sm:p-8">
+                <div className="relative flex h-16 w-16 flex-shrink-0 items-center justify-center overflow-hidden bg-negro text-blanco">
+                  {member.photoUrl ? <Image src={member.photoUrl} alt={member.name} fill className="object-cover" /> : <Users className="h-7 w-7" strokeWidth={1.5} />}
+                </div>
+                <div>
+                  <h3 className="font-display text-lg font-bold text-negro">{member.name}</h3>
+                  <span className="mt-1 inline-block font-display text-[0.72rem] font-bold uppercase tracking-[2px] text-dorado">{member.role}</span>
+                  <p className="mt-3 text-sm leading-[1.75] text-gris-med">{member.bio}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      </>
+    );
+  }
 
   return (
     <>

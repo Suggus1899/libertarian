@@ -1,0 +1,24 @@
+{
+  "$schema": "https://schemas.wp.org/trunk/block.json",
+  "apiVersion": 2,
+  "name": "lf/page-section",
+  "version": "1.0.0",
+  "title": "Sección Libertarian Forum",
+  "category": "design",
+  "icon": "layout",
+  "description": "Sección visual reutilizable con controles accesibles de fondo, ancho y visibilidad.",
+  "supports": {
+    "html": false,
+    "anchor": true,
+    "align": ["wide", "full"],
+    "customClassName": false
+  },
+  "attributes": {
+    "kind": { "type": "string", "default": "content" },
+    "background": { "type": "string", "default": "plain" },
+    "width": { "type": "string", "default": "contained" },
+    "hidden": { "type": "boolean", "default": false }
+  },
+  "editorScript": "file:./index.js",
+  "editorStyle": "file:./editor.css"
+}

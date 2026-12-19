@@ -77,6 +77,56 @@ test('requests English pages with the WordPress EN locale and returns typed cont
   assert.equal((requests[0]?.variables as Record<string, unknown>)?.language, 'EN');
 });
 
+test('preserves donation destinations from WordPress and honors an intentionally empty methods list', async () => {
+  const donationPage = {
+    databaseId: 52,
+    slug: 'donar',
+    title: 'Donar',
+    content: null,
+    lfPageKey: 'donar',
+    lfPageData: JSON.stringify({
+      donatePage: {
+        methods: [{ name: 'Online support', description: 'Contribute securely', url: 'https://donate.example.org/' }],
+      },
+    }),
+    lfPageDataVersion: 1,
+  };
+  const fallback = {
+    donatePage: {
+      pageTitle: 'Donate',
+      methods: [{ name: 'Fallback method', description: 'Local fallback' }],
+    },
+  };
+  mockGraphqlResponse([donationPage]);
+
+  const linked = await getWpPageData('es', 'donar', fallback);
+  assert.deepEqual(linked.donatePage.methods, [
+    { name: 'Online support', description: 'Contribute securely', url: 'https://donate.example.org/' },
+  ]);
+
+  donationPage.lfPageData = JSON.stringify({ donatePage: { methods: [] } });
+  mockGraphqlResponse([donationPage]);
+
+  const empty = await getWpPageData('es', 'donar', fallback);
+  assert.deepEqual(empty.donatePage.methods, []);
+});
+
+test('reads featured-item counts from WordPress page settings', async () => {
+  mockGraphqlResponse([{
+    databaseId: 61,
+    slug: 'servicios',
+    title: 'Services',
+    content: null,
+    lfPageKey: 'servicios',
+    lfPageData: JSON.stringify({ servicesHeader: { featuredCount: 5 } }),
+    lfPageDataVersion: 1,
+  }]);
+
+  const data = await getWpPageData('en', 'servicios', { servicesHeader: { featuredCount: 3 } });
+
+  assert.equal(data.servicesHeader.featuredCount, 5);
+});
+
 test('distinguishes an empty page from a retired page key', async () => {
   mockGraphqlResponse([homePage(null)]);
   const empty = await getWpPageData('es', 'home', { hero: { h1: 'Fallback' } });

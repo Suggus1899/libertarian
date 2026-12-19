@@ -12,6 +12,8 @@ export interface ServicesHeaderData {
   h2: string;
   description: string;
   cta: string;
+  featuredCount?: number;
+  featuredIds?: number[];
 }
 
 const ICONS = [FileText, Megaphone, Target, Search, GraduationCap];
@@ -26,9 +28,10 @@ export function ServicesPreview({
   const t = useTranslations('services');
 
   const fallbackKeys = ['platforms', 'marketing', 'consulting'] as const;
-  const resolved = (items && items.length > 0
-    ? items.slice(0, 3)
-    : fallbackKeys.map((key, idx) => ({
+  const featuredCount = Math.min(12, Math.max(1, header?.featuredCount ?? 3));
+  const resolved = (items && (items.length > 0 || header?.featuredIds?.length)
+    ? items.slice(0, featuredCount)
+    : fallbackKeys.slice(0, featuredCount).map((key, idx) => ({
         id: idx + 1,
         num: t(`list.${key}.num`),
         title: t(`list.${key}.title`),

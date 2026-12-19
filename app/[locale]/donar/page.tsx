@@ -2,8 +2,10 @@ import { setRequestLocale } from 'next-intl/server';
 import { Metadata } from 'next';
 import { PageHero } from '@/components/PageHero';
 import { Link } from '@/i18n/routing';
-import { Heart } from 'lucide-react';
+import { DonationMethodCard, type DonationMethod } from '@/components/DonationMethodCard';
+import { WpPageContent } from '@/components/WpPageContent';
 import { buildAlternates } from '@/lib/seo';
+import { getWpPageSectionsHtml } from '@/lib/wp-page-content';
 import { getWpPageData } from '@/lib/wp-pages';
 
 type Props = {
@@ -19,7 +21,7 @@ async function loadDonatePageData(locale: string) {
       h1: string;
       intro: string;
       methodsTitle: string;
-      methods: Array<{ name: string; description: string }>;
+      methods: DonationMethod[];
       cta: string;
     };
   };
@@ -42,6 +44,24 @@ export default async function DonatePage({ params }: Props) {
 
   const data = await loadDonatePageData(locale);
   const dp = data.donatePage;
+  const visualLayout = getWpPageSectionsHtml(data.wpContentHtml);
+
+  if (visualLayout) {
+    return (
+      <>
+        <WpPageContent html={visualLayout} />
+        <section className="bg-blanco px-6 py-16 lg:px-14">
+          <div className="mx-auto max-w-5xl">
+            <h2 className="mb-10 text-center font-display text-2xl font-black uppercase tracking-[1px] text-negro">{dp.methodsTitle}</h2>
+            <div className="grid gap-6 md:grid-cols-2">
+              {dp.methods.map((method) => <DonationMethodCard key={method.name} method={method} />)}
+            </div>
+            <div className="mt-14 text-center"><Link href="/contacto" className="btn-p">{dp.cta}</Link></div>
+          </div>
+        </section>
+      </>
+    );
+  }
 
   return (
     <>
@@ -61,22 +81,7 @@ export default async function DonatePage({ params }: Props) {
             {dp.methodsTitle}
           </h2>
           <div className="grid gap-6 md:grid-cols-2">
-            {dp.methods.map((method) => (
-              <div
-                key={method.name}
-                className="flex flex-col items-start border border-gris-brd bg-gris-bg p-6 sm:p-8 transition hover:shadow-[0_8px_32px_rgba(0,0,0,0.07)]"
-              >
-                <div className="mb-4 flex h-12 w-12 items-center justify-center bg-negro text-blanco">
-                  <Heart className="h-6 w-6" strokeWidth={1.5} />
-                </div>
-                <h3 className="font-display text-lg font-bold text-negro">
-                  {method.name}
-                </h3>
-                <p className="mt-2 flex-1 text-sm leading-[1.75] text-gris-med">
-                  {method.description}
-                </p>
-              </div>
-            ))}
+            {dp.methods.map((method) => <DonationMethodCard key={method.name} method={method} />)}
           </div>
           <div className="mt-14 text-center">
             <Link href="/contacto" className="btn-p">

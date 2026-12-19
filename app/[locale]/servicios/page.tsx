@@ -2,7 +2,9 @@ import { setRequestLocale } from 'next-intl/server';
 import { Metadata } from 'next';
 import { PageHero } from '@/components/PageHero';
 import { ServicesList } from '@/components/ServicesList';
+import { WpPageContent } from '@/components/WpPageContent';
 import { buildAlternates } from '@/lib/seo';
+import { getWpPageSectionsHtml } from '@/lib/wp-page-content';
 import { getWpPageData, getWpServices } from '@/lib/wp-pages';
 
 type Props = {
@@ -37,6 +39,11 @@ export default async function ServicesPage({ params }: Props) {
   setRequestLocale(locale);
 
   const [data, items] = await Promise.all([loadServicesPageData(locale), getWpServices(locale)]);
+  const visualLayout = getWpPageSectionsHtml(data.wpContentHtml);
+
+  if (visualLayout) {
+    return <><WpPageContent html={visualLayout} /><ServicesList items={items} requestLabel={data.servicesHeader.request} /></>;
+  }
 
   return (
     <>

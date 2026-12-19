@@ -2,7 +2,9 @@ import { setRequestLocale } from 'next-intl/server';
 import { Metadata } from 'next';
 import { PageHero } from '@/components/PageHero';
 import { SubscribeForm } from '@/components/SubscribeForm';
+import { WpPageContent } from '@/components/WpPageContent';
 import { buildAlternates } from '@/lib/seo';
+import { getWpPageSectionsHtml } from '@/lib/wp-page-content';
 import { getWpPageData } from '@/lib/wp-pages';
 
 type Props = {
@@ -33,6 +35,18 @@ export default async function SubscribePage({ params }: Props) {
 
   const data = await loadSubscribePageData(locale);
   const sp = data.subscribePage;
+  const visualLayout = getWpPageSectionsHtml(data.wpContentHtml);
+
+  if (visualLayout) {
+    return (
+      <>
+        <WpPageContent html={visualLayout} />
+        <section className="bg-blanco px-6 py-20 text-center lg:px-14">
+          <div className="mx-auto max-w-2xl"><SubscribeForm /></div>
+        </section>
+      </>
+    );
+  }
 
   return (
     <>

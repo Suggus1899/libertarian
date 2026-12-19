@@ -1,6 +1,6 @@
 # Libertarian Forum · Plan para administrar el sitio desde WordPress Headless
 
-**Propuesta del 17 de diciembre de 2026 · Base local `master` / `d14f516` · Ejecución pendiente**
+**Plan iniciado el 17 de diciembre de 2026 · Punto de partida `master` / `d14f516` · Fases 0–2 cerradas · Fase 3 en curso**
 
 ## Objetivo y criterio de éxito
 
@@ -118,6 +118,10 @@ Los menús del pie se administran ahora por separado para **Navegación**, **Exp
 - [ ] Entregar por lotes Inicio y Nosotros, portadas de colecciones, Contacto, Suscripción y Donar, y finalmente las dos páginas legales. Mantener el cuerpo Gutenberg existente en las legales. Ofrecer secciones repetibles con añadir, duplicar, reordenar, ocultar y eliminar.
 - [ ] Incluir selectores de destino, medios y contenidos relacionados, además de columnas, alineación, fondo, estilo, visibilidad y cantidad de elementos destacados. Mostrar ayudas y errores junto al control. Restringir combinaciones que rompan la jerarquía de encabezados o la navegación por teclado.
 - [ ] Transformar los bloques admitidos en componentes existentes de Next.js. Validar atributos, sanear contenido enriquecido y avisar antes de publicar bloques incompatibles. Evitar pérdida silenciosa de contenido. Preparar conversión de `lf_page_data` sin borrar todavía el original.
+
+**Avance comprobado en LocalWP.** El plugin registra 22 patrones bilingües, el bloque reutilizable `lf/page-section` y el editor visual de campos con listas repetibles. La prueba temporal verifica la edición del titular y las cifras de Inicio, el reordenamiento de Valores, los límites editables de ensayos y servicios destacados, un método de donación con destino seguro, su persistencia por el manejador real de WordPress y la restauración del valor anterior desde una revisión. También se respeta una lista vacía intencional. En Servicios y Ensayos se pueden seleccionar destacados por idioma. Inicio filtra por ID antes de aplicar el límite. Las páginas con secciones visuales conservan los bloques contiguos, incluido el cuerpo legal. Pasan 86 comprobaciones PHP de WordPress y 23 pruebas de Node, además de TypeScript, ESLint, lint PHP y build de producción.
+
+**Pendiente para cerrar la fase.** Las 22 páginas actuales (once claves en dos idiomas) todavía tienen cero bloques `lf/page-section` guardados; el contenido existente sigue usando el contrato de campos de WordPress y las plantillas anteriores de Next.js. Se comprobó la estructura de los 22 patrones en memoria con los filtros de WordPress. En WP Admin se verificaron los selectores de Ensayos y Nosotros y los cuatro destinos de Donar. Se aplicó el patrón de Inicio en un borrador local y se comprobó que Gutenberg reconoce ambas secciones y conserva los campos anteriores. El lienzo del navegador integrado quedó gris. Falta comparar la representación visual y validar la conversión de las páginas antes de sustituir las plantillas existentes.
 
 **Salida.** En una copia, editar el titular y las cifras de Inicio, mover Valores y añadir un método de donación enlazado. Comparar con el diseño de referencia y restaurar la revisión. **Reversión.** Volver a la plantilla anterior por página.
 

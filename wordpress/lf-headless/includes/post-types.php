@@ -366,6 +366,31 @@ function lf_page_key_has_conflict( string $page_key, int $post_id = 0, string $l
 }
 
 function lf_sanitize_page_data_value( $value, string $field = '' ) {
+	if ( 'valueOrder' === $field ) {
+		if ( ! is_array( $value ) || ! array_is_list( $value ) ) {
+			return new WP_Error( 'invalid_value_order', 'Orden no válido.', array( 'status' => 400 ) );
+		}
+		foreach ( $value as $key ) {
+			if ( ! is_string( $key ) || ! isset( lf_value_options()[ $key ] ) ) {
+				return new WP_Error( 'invalid_value_key', 'Valor no válido.', array( 'status' => 400 ) );
+			}
+		}
+		return $value;
+	}
+	if ( 'featuredIds' === $field ) {
+		if ( ! is_array( $value ) || ! array_is_list( $value ) ) {
+			return new WP_Error( 'invalid_featured_ids', 'Selección no válida.', array( 'status' => 400 ) );
+		}
+		$ids = array();
+		foreach ( $value as $id ) {
+			if ( ( ! is_string( $id ) && ! is_int( $id ) ) || ! preg_match( '/^[1-9][0-9]*$/', (string) $id ) ) {
+				return new WP_Error( 'invalid_featured_id', 'Identificador no válido.', array( 'status' => 400 ) );
+			}
+			$ids[] = (int) $id;
+		}
+		return array_values( array_unique( $ids ) );
+	}
+
 	if ( is_object( $value ) ) {
 		$clean = new stdClass();
 		foreach ( get_object_vars( $value ) as $key => $child ) {
@@ -390,12 +415,18 @@ function lf_sanitize_page_data_value( $value, string $field = '' ) {
 		return $clean;
 	}
 
+	if ( 'featuredCount' === $field ) {
+		if ( ( ! is_int( $value ) && ! is_string( $value ) ) || ! preg_match( '/^\d+$/', (string) $value ) || (int) $value < 1 || (int) $value > 12 ) {
+			return new WP_Error( 'invalid_featured_count', 'La cantidad destacada debe estar entre 1 y 12.', array( 'status' => 400 ) );
+		}
+		return (int) $value;
+	}
+
 	if ( ! is_string( $value ) ) {
 		return is_null( $value ) || is_bool( $value ) || is_int( $value ) || is_float( $value )
 			? $value
 			: new WP_Error( 'invalid_page_data_type', 'El contenido contiene un tipo de dato no permitido.', array( 'status' => 400 ) );
 	}
-
 	if ( preg_match( '/(?:url|uri|href|src|link|image)$/i', $field ) ) {
 		$sanitized = esc_url_raw( $value, array( 'http', 'https', 'mailto', 'tel' ) );
 		if ( '' !== trim( $value ) && '' === $sanitized ) {
@@ -404,7 +435,7 @@ function lf_sanitize_page_data_value( $value, string $field = '' ) {
 		return $sanitized;
 	}
 
-	if ( preg_match( '/(?:html|content|body|description|copy)$/i', $field ) ) {
+	if ( preg_match( '/(?:html|content|body|description|copy|h1|intro|p[1-3]|mission|vision)$/i', $field ) ) {
 		return wp_kses_post( $value );
 	}
 
@@ -629,6 +660,19 @@ add_action(
 		);
 
 		register_graphql_field(
+			'Page',
+			'lfPageSectionsHtml',
+			array(
+				'type'        => 'String',
+				'description' => 'Secciones de Gutenberg renderizadas y saneadas para el frontend headless',
+				'resolve'     => function ( $post ) {
+					$content = apply_filters( 'the_content', (string) $post->post_content );
+					return wp_kses_post( (string) $content );
+				},
+			)
+		);
+
+		register_graphql_field(
 			'LfService',
 			'serviceNum',
 			array(
@@ -753,10 +797,61 @@ function lf_render_post_metabox( WP_Post $post ) {
 	<?php
 }
 
+function lf_render_featured_choices( WP_Post $post, string $section, array $selected ) {
+	$locale = function_exists( 'pll_get_post_language' ) ? pll_get_post_language( $post->ID ) : '';
+	$choices = get_posts( array(
+		'post_type'        => 'servicesHeader' === $section ? 'lf_service' : 'post',
+		'post_status'      => 'publish',
+		'numberposts'      => -1,
+		'lang'             => $locale,
+		'suppress_filters' => false,
+		'has_password'     => false,
+	) );
+	?>
+	<fieldset>
+		<legend><?php echo esc_html( lf_admin_text( 'Destacados en Inicio', 'Homepage highlights' ) ); ?></legend>
+		<p><?php echo esc_html( lf_admin_text( 'Sin selección se usa el orden automático. La cantidad indicada limita la selección.', 'Leave unchecked for automatic order. The count limits the selection.' ) ); ?></p>
+		<?php foreach ( $choices as $choice ) : ?>
+			<label><input type="checkbox" name="lf_page_fields[<?php echo esc_attr( $section ); ?>][featuredIds][]" value="<?php echo (int) $choice->ID; ?>" <?php checked( in_array( $choice->ID, $selected, true ) ); ?> />
+			<?php echo esc_html( get_the_title( $choice ) ); ?></label><br />
+		<?php endforeach; ?>
+	</fieldset>
+	<?php
+}
+
+function lf_value_options(): array {
+	return array(
+		'research' => lf_admin_text( 'Investigación', 'Research' ),
+		'debate'   => lf_admin_text( 'Debate', 'Debate' ),
+		'advice'   => lf_admin_text( 'Asesoramiento', 'Advisory' ),
+		'network'  => lf_admin_text( 'Red global', 'Global network' ),
+	);
+}
+
 function lf_render_page_metabox( WP_Post $post ) {
 	wp_nonce_field( 'lf_save_meta', 'lf_meta_nonce' );
-	$key  = get_post_meta( $post->ID, 'lf_page_key', true );
-	$data = get_post_meta( $post->ID, 'lf_page_data', true );
+	$key   = get_post_meta( $post->ID, 'lf_page_key', true );
+	$data  = json_decode( (string) get_post_meta( $post->ID, 'lf_page_data', true ), true );
+	$data  = is_array( $data ) ? $data : array();
+	if ( 'nosotros' === $key && is_array( $data['aboutPage'] ?? null ) ) {
+		$data['aboutPage']['valueOrder'] = $data['aboutPage']['valueOrder'] ?? array_keys( lf_value_options() );
+	}
+	if ( 'servicios' === $key ) {
+		$data['servicesHeader'] = isset( $data['servicesHeader'] ) && is_array( $data['servicesHeader'] ) ? $data['servicesHeader'] : array();
+		$data['servicesHeader']['featuredCount'] = $data['servicesHeader']['featuredCount'] ?? 3;
+	}
+	if ( 'ensayos' === $key ) {
+		$data['essaysSection'] = isset( $data['essaysSection'] ) && is_array( $data['essaysSection'] ) ? $data['essaysSection'] : array();
+		$data['essaysSection']['featuredCount'] = $data['essaysSection']['featuredCount'] ?? 3;
+	}
+	if ( 'donar' === $key && isset( $data['donatePage']['methods'] ) && is_array( $data['donatePage']['methods'] ) ) {
+		foreach ( $data['donatePage']['methods'] as &$method ) {
+			if ( is_array( $method ) && ! array_key_exists( 'url', $method ) ) {
+				$method['url'] = '';
+			}
+		}
+		unset( $method );
+	}
 	$notice = get_transient( lf_page_meta_notice_key() );
 	if ( isset( $_GET['lf_page_meta_error'] ) && is_array( $notice ) && (int) ( $notice['post_id'] ?? 0 ) === (int) $post->ID ) {
 		delete_transient( lf_page_meta_notice_key() );
@@ -766,19 +861,225 @@ function lf_render_page_metabox( WP_Post $post ) {
 	?>
 	<div class="lf-meta-field">
 		<label for="lf_page_key"><strong><?php echo esc_html( lf_admin_text( 'Identificador estable de página', 'Stable page identifier' ) ); ?> (<code>lf_page_key</code>)</strong></label>
-		<input type="text" id="lf_page_key" name="lf_page_key" class="regular-text code" value="<?php echo esc_attr( $key ); ?>" placeholder="home | nosotros | servicios | ..." />
-		<p class="description"><?php echo esc_html( lf_admin_text( 'No lo cambie durante la migración. Identifica la misma página en español e inglés.', 'Keep this unchanged during migration. It identifies the same page in Spanish and English.' ) ); ?></p>
+		<input type="text" id="lf_page_key" name="lf_page_key" class="regular-text code" value="<?php echo esc_attr( $key ); ?>" placeholder="home | nosotros | servicios | ..." <?php disabled( '' !== $key ); ?> />
+		<?php if ( '' !== $key ) : ?>
+			<input type="hidden" name="lf_page_key" value="<?php echo esc_attr( $key ); ?>" />
+		<?php endif; ?>
+		<p class="description"><?php echo esc_html( lf_admin_text( 'Identifica esta página en español e inglés. Una vez guardado, el identificador queda bloqueado.', 'This identifies the page in Spanish and English. The identifier is locked after it is first saved.' ) ); ?></p>
 		<?php if ( is_array( $notice ) && 'lf_page_key' === ( $notice['field'] ?? '' ) ) : ?>
 			<div class="notice notice-error inline" role="alert"><p><?php echo esc_html( $notice['message'] ); ?></p></div>
 		<?php endif; ?>
 	</div>
 	<div class="lf-meta-field">
-		<label for="lf_page_data"><strong><?php echo esc_html( lf_admin_text( 'Datos estructurados heredados (lf_page_data)', 'Legacy structured data (lf_page_data)' ) ); ?></strong></label><br />
-		<textarea id="lf_page_data" name="lf_page_data" rows="10" class="large-text code"><?php echo esc_textarea( $data ?: '{}' ); ?></textarea>
-		<p class="description"><?php echo esc_html( lf_admin_text( 'Este campo se conserva durante la transición. La edición por bloques reemplazará este control en una fase posterior.', 'This field remains during the transition. Block editing will replace this control in a later phase.' ) ); ?></p>
+		<h3><?php echo esc_html( lf_admin_text( 'Contenido editable de la página', 'Editable page content' ) ); ?></h3>
+		<p class="description"><?php echo esc_html( lf_admin_text( 'Edite los textos con campos visuales. Las listas se pueden añadir, duplicar y reordenar. El contenido anterior se conserva automáticamente.', 'Edit copy with visual fields. Lists can be added, duplicated and reordered. Existing content is preserved automatically.' ) ); ?></p>
+		<?php if ( empty( $key ) ) : ?>
+			<p><?php echo esc_html( lf_admin_text( 'Guarde primero la página para asignarle un identificador editorial.', 'Save the page first to assign its editorial identifier.' ) ); ?></p>
+		<?php elseif ( empty( $data ) ) : ?>
+			<p><?php echo esc_html( lf_admin_text( 'Esta página aún no tiene datos estructurados. Puede añadir contenido en el editor de bloques o restaurar los datos migrados.', 'This page has no structured data yet. Add content in the block editor or restore the migrated data.' ) ); ?></p>
+		<?php else : ?>
+			<div class="lf-page-data-editor" data-lf-page-data-editor>
+				<?php foreach ( $data as $section_key => $section_value ) : ?>
+					<?php
+					if ( is_array( $section_value ) && in_array( $section_key, array( 'servicesHeader', 'essaysSection' ), true ) ) {
+						lf_render_featured_choices( $post, $section_key, (array) ( $section_value['featuredIds'] ?? array() ) );
+						unset( $section_value['featuredIds'] );
+					}
+					lf_render_page_data_field( $section_value, 'lf_page_fields[' . lf_page_data_field_name_key( (string) $section_key ) . ']', (string) $section_key, 0, false ); ?>
+				<?php endforeach; ?>
+			</div>
+		<?php endif; ?>
 		<?php if ( is_array( $notice ) && 'lf_page_data' === ( $notice['field'] ?? '' ) ) : ?>
 			<div class="notice notice-error inline" role="alert"><p><?php echo esc_html( $notice['message'] ); ?></p></div>
 		<?php endif; ?>
+	</div>
+	<?php
+}
+
+function lf_page_data_field_label( string $key ): string {
+	$labels = array(
+		'metadata' => array( 'Metadatos y SEO', 'Metadata and SEO' ),
+		'hero' => array( 'Presentación', 'Hero' ),
+		'features' => array( 'Características', 'Features' ),
+		'about' => array( 'Quiénes somos', 'About' ),
+		'cta' => array( 'Llamada a la acción', 'Call to action' ),
+		'values' => array( 'Valores', 'Values' ),
+		'methods' => array( 'Métodos', 'Methods' ),
+		'featuredCount' => array( 'Cantidad de destacados', 'Featured item count' ),
+		'valueOrder' => array( 'Orden de valores', 'Values order' ),
+		'content' => array( 'Contenido', 'Content' ),
+		'eyebrow' => array( 'Texto superior', 'Eyebrow' ),
+		'h1' => array( 'Título principal', 'Main heading' ),
+		'h2' => array( 'Título secundario', 'Section heading' ),
+		'intro' => array( 'Introducción', 'Introduction' ),
+		'description' => array( 'Descripción', 'Description' ),
+		'title' => array( 'Título', 'Title' ),
+		'pageTitle' => array( 'Título de página y navegador', 'Page and browser title' ),
+		'p1' => array( 'Párrafo 1', 'Paragraph 1' ),
+		'p2' => array( 'Párrafo 2', 'Paragraph 2' ),
+		'p3' => array( 'Párrafo 3', 'Paragraph 3' ),
+		'mission' => array( 'Misión', 'Mission' ),
+		'missionTitle' => array( 'Título de misión', 'Mission title' ),
+		'vision' => array( 'Visión', 'Vision' ),
+		'visionTitle' => array( 'Título de visión', 'Vision title' ),
+		'ctaPrimary' => array( 'Botón principal', 'Primary button' ),
+		'ctaSecondary' => array( 'Botón secundario', 'Secondary button' ),
+		'cta' => array( 'Texto del botón', 'Button text' ),
+		'infoTitle' => array( 'Título de información', 'Information title' ),
+		'infoDescription' => array( 'Información de contacto', 'Contact information' ),
+		'formTitle' => array( 'Título del formulario', 'Form title' ),
+		'label' => array( 'Etiqueta', 'Label' ),
+		'placeholder' => array( 'Texto de ayuda', 'Placeholder' ),
+		'submit' => array( 'Botón de envío', 'Submit button' ),
+		'success' => array( 'Mensaje de éxito', 'Success message' ),
+		'errors' => array( 'Mensajes de error', 'Error messages' ),
+		'serviceOptions' => array( 'Opciones de servicio', 'Service options' ),
+		'name' => array( 'Nombre', 'Name' ),
+		'role' => array( 'Cargo o función', 'Role' ),
+		'bio' => array( 'Biografía', 'Biography' ),
+		'format' => array( 'Formato', 'Format' ),
+		'size' => array( 'Tamaño', 'Size' ),
+		'fileUrl' => array( 'Archivo', 'File' ),
+		'url' => array( 'Enlace', 'Link' ),
+		'ideas' => array( 'Ideas', 'Ideas' ),
+		'tesis' => array( 'Tesis', 'Policy platform' ),
+		'strat' => array( 'Estrategia', 'Strategy' ),
+		'mktg' => array( 'Marketing', 'Marketing' ),
+		'network' => array( 'Red', 'Network' ),
+		'research' => array( 'Investigación', 'Research' ),
+		'debate' => array( 'Debate', 'Debate' ),
+		'advice' => array( 'Asesoramiento', 'Advisory' ),
+		'freedom' => array( 'Libertad', 'Freedom' ),
+		'state' => array( 'Estado limitado', 'Limited government' ),
+	);
+	if ( isset( $labels[ $key ] ) ) {
+		return lf_admin_text( $labels[ $key ][0], $labels[ $key ][1] );
+	}
+	$human = preg_replace( '/([a-z])([A-Z])/', '$1 $2', $key );
+	$human = str_replace( array( '_', '-' ), ' ', (string) $human );
+	return ucfirst( $human );
+}
+
+function lf_page_data_is_list( array $value ): bool {
+	return empty( $value ) || array_keys( $value ) === range( 0, count( $value ) - 1 );
+}
+
+function lf_page_data_field_name_key( string $key ): string {
+	return preg_replace( '/[^A-Za-z0-9_-]/', '', $key ) ?? '';
+}
+
+function lf_page_data_blank_like( $value ) {
+	if ( is_array( $value ) ) {
+		$blank = array();
+		foreach ( $value as $key => $child ) {
+			$blank[ $key ] = lf_page_data_blank_like( $child );
+		}
+		return $blank;
+	}
+	if ( is_bool( $value ) ) {
+		return false;
+	}
+	if ( is_numeric( $value ) ) {
+		return 0;
+	}
+	return '';
+}
+
+function lf_render_page_data_field( $value, string $name, string $key, int $depth = 0, bool $in_repeater = false ) {
+	$label = lf_page_data_field_label( $key );
+	if ( is_array( $value ) && ! lf_page_data_is_list( $value ) ) {
+		?>
+		<details class="lf-page-data-group" <?php echo 0 === $depth ? 'open' : ''; ?>>
+			<summary><?php echo esc_html( $label ); ?></summary>
+			<div class="lf-page-data-group__fields">
+				<?php foreach ( $value as $child_key => $child_value ) : ?>
+					<?php lf_render_page_data_field( $child_value, $name . '[' . lf_page_data_field_name_key( (string) $child_key ) . ']', (string) $child_key, $depth + 1, $in_repeater ); ?>
+				<?php endforeach; ?>
+			</div>
+		</details>
+		<?php
+		return;
+	}
+
+	if ( is_array( $value ) ) {
+		$sample = ! empty( $value ) ? reset( $value ) : ( 'methods' === $key ? array( 'name' => '', 'description' => '', 'url' => '' ) : '' );
+		$rows   = $value;
+		?>
+		<fieldset class="lf-page-data-repeater" data-lf-page-repeater data-lf-repeater-name="<?php echo esc_attr( $name ); ?>">
+			<legend><?php echo esc_html( $label ); ?></legend>
+			<input type="hidden" name="<?php echo esc_attr( $name ); ?>" value="" />
+			<div class="lf-page-data-repeater__rows" data-lf-repeater-rows>
+				<?php foreach ( $rows as $index => $row_value ) : ?>
+					<?php lf_render_page_data_repeater_row( $row_value, $name . '[' . absint( $index ) . ']', $index, $in_repeater ); ?>
+				<?php endforeach; ?>
+			</div>
+			<template data-lf-repeater-template>
+				<?php lf_render_page_data_repeater_row( lf_page_data_blank_like( $sample ), $name . '[__INDEX__]', '__INDEX__', true ); ?>
+			</template>
+			<button type="button" class="button" data-lf-repeater-add><?php echo esc_html( lf_admin_text( 'Añadir elemento', 'Add item' ) ); ?></button>
+			<span class="screen-reader-text" data-lf-page-repeater-status aria-live="polite"></span>
+		</fieldset>
+		<?php
+		return;
+	}
+
+	$id = sanitize_html_class( 'lf-field-' . str_replace( array( '[', ']' ), '-', $name ) );
+	?>
+	<div class="lf-page-data-field">
+		<label for="<?php echo esc_attr( $id ); ?>"><strong><?php echo esc_html( $label ); ?></strong></label>
+		<?php if ( str_contains( $name, '[valueOrder][' ) ) : ?>
+			<select id="<?php echo esc_attr( $id ); ?>" name="<?php echo esc_attr( $name ); ?>">
+				<?php foreach ( lf_value_options() as $option => $title ) : ?>
+					<option value="<?php echo esc_attr( $option ); ?>" <?php selected( $value, $option ); ?>><?php echo esc_html( $title ); ?></option>
+				<?php endforeach; ?>
+			</select>
+		<?php elseif ( is_bool( $value ) ) : ?>
+			<input type="hidden" name="<?php echo esc_attr( $name ); ?>" value="0" />
+			<input id="<?php echo esc_attr( $id ); ?>" type="checkbox" name="<?php echo esc_attr( $name ); ?>" value="1" <?php checked( $value ); ?> />
+		<?php elseif ( 'featuredCount' === $key && ( is_int( $value ) || is_string( $value ) ) ) : ?>
+			<input id="<?php echo esc_attr( $id ); ?>" type="number" min="1" max="12" step="1" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( (string) $value ); ?>" />
+		<?php elseif ( is_int( $value ) || is_float( $value ) ) : ?>
+			<input id="<?php echo esc_attr( $id ); ?>" type="number" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( (string) $value ); ?>" />
+		<?php elseif ( is_string( $value ) && preg_match( '/(?:url|uri|href|src|link)$/i', $key ) ) : ?>
+			<input id="<?php echo esc_attr( $id ); ?>" type="url" inputmode="url" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $value ); ?>" placeholder="https://" />
+		<?php elseif ( is_string( $value ) && ! $in_repeater && preg_match( '/^(?:h1|intro|description|p[1-3]|mission|vision|content|about)$/i', $key ) ) : ?>
+			<?php
+			$editor_id = $id;
+			wp_editor(
+				$value,
+				$editor_id,
+				array(
+					'textarea_name' => $name,
+					'textarea_rows' => 4,
+					'media_buttons' => false,
+					'teeny'          => true,
+					'quicktags'      => false,
+					'tinymce'        => array( 'toolbar1' => 'bold,italic,link,unlink', 'toolbar2' => '' ),
+				)
+			);
+			?>
+		<?php elseif ( is_string( $value ) && ( strlen( $value ) > 100 || $in_repeater ) ) : ?>
+			<textarea id="<?php echo esc_attr( $id ); ?>" name="<?php echo esc_attr( $name ); ?>" rows="3"><?php echo esc_textarea( $value ); ?></textarea>
+		<?php else : ?>
+			<input id="<?php echo esc_attr( $id ); ?>" type="text" name="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( (string) $value ); ?>" />
+		<?php endif; ?>
+	</div>
+	<?php
+}
+
+function lf_render_page_data_repeater_row( $value, string $name, $index, bool $in_repeater = false ) {
+	?>
+	<div class="lf-page-data-repeater__item" data-lf-repeater-item data-lf-repeater-index="<?php echo esc_attr( (string) ( is_numeric( $index ) ? $index : '__INDEX__' ) ); ?>">
+		<div class="lf-page-data-repeater__actions">
+			<strong data-lf-repeater-label><?php echo esc_html( sprintf( lf_admin_text( 'Elemento %s', 'Item %s' ), (string) ( is_numeric( $index ) ? ( (int) $index + 1 ) : 1 ) ) ); ?></strong>
+			<button type="button" class="button-link" data-lf-repeater-up aria-label="<?php echo esc_attr( lf_admin_text( 'Subir elemento', 'Move item up' ) ); ?>">↑</button>
+			<button type="button" class="button-link" data-lf-repeater-down aria-label="<?php echo esc_attr( lf_admin_text( 'Bajar elemento', 'Move item down' ) ); ?>">↓</button>
+			<button type="button" class="button-link" data-lf-repeater-duplicate><?php echo esc_html( lf_admin_text( 'Duplicar', 'Duplicate' ) ); ?></button>
+			<button type="button" class="button-link-delete" data-lf-repeater-remove><?php echo esc_html( lf_admin_text( 'Eliminar', 'Remove' ) ); ?></button>
+		</div>
+		<div class="lf-page-data-repeater__fields">
+			<?php lf_render_page_data_field( $value, $name, 'item', 2, true ); ?>
+		</div>
 	</div>
 	<?php
 }
@@ -852,6 +1153,26 @@ add_action(
 				set_transient( lf_page_meta_notice_key(), array( 'post_id' => (int) $post_id, 'field' => 'lf_page_key', 'message' => lf_admin_text( 'Seleccione una clave permitida que no esté asignada a otra página del mismo idioma.', 'Choose an allowed key that is not assigned to another page in the same language.' ) ), 60 );
 			} else {
 				update_post_meta( $post_id, 'lf_page_key', $submitted_key );
+			}
+		}
+		if ( isset( $_POST['lf_page_fields'] ) ) {
+			$page_key = (string) get_post_meta( $post_id, 'lf_page_key', true );
+			$fields   = wp_unslash( $_POST['lf_page_fields'] );
+			if ( ! is_array( $fields ) ) {
+				$fields = array();
+			}
+			foreach ( array( 'aboutPage' => 'valueOrder', 'donatePage' => 'methods', 'contactPage' => 'serviceOptions', 'privacyPage' => 'content', 'termsPage' => 'content' ) as $section => $list ) {
+				if ( '' === ( $fields[ $section ][ $list ] ?? null ) ) {
+					$fields[ $section ][ $list ] = array();
+				}
+			}
+			$encoded   = wp_json_encode( $fields, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+			$sanitized = false === $encoded ? new WP_Error( 'invalid_page_data', 'No se pudieron serializar los campos.' ) : lf_sanitize_page_data_json( $encoded, $page_key );
+			if ( is_wp_error( $sanitized ) ) {
+				set_transient( lf_page_meta_notice_key(), array( 'post_id' => (int) $post_id, 'field' => 'lf_page_data', 'message' => lf_admin_text( 'No se guardaron los campos. Revise los enlaces y el contenido permitido.', 'The fields were not saved. Check links and allowed content.' ) ), 60 );
+			} else {
+				update_post_meta( $post_id, 'lf_page_data', $sanitized );
+				update_post_meta( $post_id, 'lf_page_data_version', lf_page_data_contract_version() );
 			}
 		}
 		if ( isset( $_POST['lf_page_data'] ) ) {

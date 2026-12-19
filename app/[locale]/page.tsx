@@ -7,8 +7,10 @@ import { ServicesPreview, type ServicesHeaderData } from '@/components/ServicesP
 import { EssaysPreview, type EssaysSectionData } from '@/components/EssaysPreview';
 import { FinalCta, type FinalCtaData } from '@/components/FinalCta';
 import { RevealSection } from '@/components/RevealSection';
+import { WpPageContent } from '@/components/WpPageContent';
 import { getEssays } from '@/lib/essays';
 import { buildAlternates } from '@/lib/seo';
+import { getWpPageSectionsHtml, selectHighlights } from '@/lib/wp-page-content';
 import { getWpPageData, getWpServices } from '@/lib/wp-pages';
 
 type Props = {
@@ -41,6 +43,8 @@ async function loadHomePageData(locale: string) {
         h2: msgs.services.h2,
         description: msgs.services.description,
         cta: msgs.services.cta,
+        featuredCount: 3,
+        featuredIds: [] as number[],
       },
     }),
     getWpPageData(safeLocale, 'ensayos', {
@@ -49,6 +53,8 @@ async function loadHomePageData(locale: string) {
         h2: msgs.essays.h2,
         description: msgs.essays.description,
         cta: msgs.essays.cta,
+        featuredCount: 3,
+        featuredIds: [] as number[],
       },
     }),
   ]);
@@ -80,13 +86,26 @@ export default async function HomePage({ params }: Props) {
     getWpServices(locale),
   ]);
 
+  const highlightedServices = selectHighlights(services, servicesHeader.featuredIds, (item) => item.id);
+  const highlightedEssays = selectHighlights(essays, essaysSection.featuredIds, (item) => item.wpId);
+  const visualLayout = getWpPageSectionsHtml(homeData.wpContentHtml);
+  if (visualLayout) {
+    return (
+      <>
+        <WpPageContent html={visualLayout} />
+        <RevealSection><ServicesPreview header={servicesHeader} items={highlightedServices} /></RevealSection>
+        <RevealSection><EssaysPreview items={highlightedEssays} section={essaysSection} /></RevealSection>
+      </>
+    );
+  }
+
   return (
     <>
       <Hero data={homeData.hero} />
       <RevealSection><Features data={homeData.features} /></RevealSection>
       <RevealSection><AboutPreview data={homeData.about} /></RevealSection>
-      <RevealSection><ServicesPreview header={servicesHeader} items={services} /></RevealSection>
-      <RevealSection><EssaysPreview items={essays} section={essaysSection} /></RevealSection>
+      <RevealSection><ServicesPreview header={servicesHeader} items={highlightedServices} /></RevealSection>
+      <RevealSection><EssaysPreview items={highlightedEssays} section={essaysSection} /></RevealSection>
       <RevealSection><FinalCta data={homeData.cta} /></RevealSection>
     </>
   );

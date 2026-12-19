@@ -1,7 +1,9 @@
 import { setRequestLocale } from 'next-intl/server';
 import { Metadata } from 'next';
 import { PageHero } from '@/components/PageHero';
+import { WpPageContent } from '@/components/WpPageContent';
 import { buildAlternates } from '@/lib/seo';
+import { getWpPageSectionsHtml } from '@/lib/wp-page-content';
 import { getWpPageData } from '@/lib/wp-pages';
 
 type Props = {
@@ -34,6 +36,8 @@ export default async function PrivacyPage({ params }: Props) {
 
   const { data, fallbackIntro } = await loadPrivacyPageData(locale);
   const pp = data.privacyPage;
+  const visualLayout = getWpPageSectionsHtml(data.wpContentHtml);
+  if (visualLayout) return <WpPageContent html={visualLayout} />;
 
   return (
     <>

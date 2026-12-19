@@ -2,7 +2,7 @@
 /**
  * Plugin Name: LF Headless CMS
  * Description: Backend headless para Libertarian Forum: taxonomía article_type, páginas institucionales, bloque Callout, formularios, contador de vistas, auto-traducción Polylang y webhook de revalidación para Next.js.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Author: Libertarian Forum
  * Text Domain: lf-headless
  */
@@ -11,7 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'LF_HEADLESS_VERSION', '1.1.0' );
+define( 'LF_HEADLESS_VERSION', '1.2.0' );
 define( 'LF_HEADLESS_PATH', plugin_dir_path( __FILE__ ) );
 define( 'LF_HEADLESS_URL', plugin_dir_url( __FILE__ ) );
 
@@ -36,6 +36,7 @@ function lf_sanitize_secret_setting( $value, string $option_name ): string {
 }
 
 require_once LF_HEADLESS_PATH . 'includes/post-types.php';
+require_once LF_HEADLESS_PATH . 'includes/page-patterns.php';
 require_once LF_HEADLESS_PATH . 'includes/rest-api.php';
 require_once LF_HEADLESS_PATH . 'includes/site-settings.php';
 require_once LF_HEADLESS_PATH . 'includes/site-settings-admin.php';
@@ -71,6 +72,9 @@ add_action(
 	function () {
 		if ( file_exists( LF_HEADLESS_PATH . 'blocks/callout/block.json' ) ) {
 			register_block_type( LF_HEADLESS_PATH . 'blocks/callout' );
+		}
+		if ( file_exists( LF_HEADLESS_PATH . 'blocks/page-section/block.json' ) ) {
+			register_block_type( LF_HEADLESS_PATH . 'blocks/page-section' );
 		}
 	}
 );

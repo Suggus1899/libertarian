@@ -1,0 +1,25 @@
+.lf-page-section {
+  border: 1px dashed #8c8f94;
+  padding: 1.5rem;
+}
+
+.lf-page-section__inner {
+  max-width: 74rem;
+  margin-inline: auto;
+}
+
+.lf-page-section--hidden {
+  background: repeating-linear-gradient(135deg, #f0f0f1, #f0f0f1 10px, #fff 10px, #fff 20px);
+  opacity: 0.72;
+}
+
+.lf-page-section--hidden::before {
+  content: "Oculta en el sitio publicado";
+  display: inline-block;
+  margin-bottom: 0.75rem;
+  padding: 0.2rem 0.5rem;
+  background: #1d2327;
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 700;
+}

@@ -297,6 +297,172 @@ body {
   }
 }
 
+/* Gutenberg page sections rendered by the headless frontend */
+.lf-page-section {
+  padding: clamp(3.5rem, 8vw, 7rem) 1.5rem;
+  color: var(--negro);
+}
+
+.lf-page-section--plain {
+  background: var(--blanco);
+}
+
+.lf-page-section--soft {
+  background: var(--gris-bg);
+}
+
+.lf-page-section--gold {
+  background: #f4eedf;
+  color: #171717;
+}
+
+.lf-page-section--dark {
+  --dorado: #e8b420;
+  background: #0d0d0d;
+  color: #f0f0ee;
+}
+
+.lf-page-section--hidden {
+  display: none;
+}
+
+.lf-page-section__inner {
+  width: 100%;
+  margin-inline: auto;
+}
+
+.lf-page-section--contained .lf-page-section__inner {
+  max-width: 52rem;
+}
+
+.lf-page-section--wide .lf-page-section__inner {
+  max-width: 74rem;
+}
+
+.lf-page-section--full .lf-page-section__inner {
+  max-width: none;
+}
+
+.lf-page-section .lf-page-eyebrow {
+  margin: 0 0 1rem;
+  color: var(--dorado);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+}
+
+.lf-page-section .lf-page-title,
+.lf-page-section h2,
+.lf-page-section h3 {
+  color: inherit;
+  font-family: var(--font-sans), sans-serif;
+  font-weight: 800;
+  line-height: 1.12;
+}
+
+.lf-page-section .lf-page-title {
+  max-width: 58rem;
+  margin: 0 0 1.5rem;
+  font-size: clamp(2.25rem, 5.5vw, 4.8rem);
+  text-transform: uppercase;
+}
+
+.lf-page-section h2 {
+  margin: 0 0 1.25rem;
+  font-size: clamp(1.65rem, 3.5vw, 2.5rem);
+  text-transform: uppercase;
+}
+
+.lf-page-section h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1.2rem;
+}
+
+.lf-page-section .lf-page-intro {
+  max-width: 48rem;
+  margin: 0;
+  font-size: clamp(1rem, 1.6vw, 1.2rem);
+  line-height: 1.85;
+}
+
+.lf-page-section p,
+.lf-page-section li {
+  line-height: 1.85;
+}
+
+.lf-page-section a:not(.wp-block-button__link) {
+  color: var(--dorado);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.lf-page-section .wp-block-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.lf-page-section .wp-block-button__link {
+  display: inline-flex;
+  min-height: 2.9rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.85rem 1.2rem;
+  background: var(--dorado);
+  color: #0d0d0d;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  text-transform: uppercase;
+}
+
+.lf-page-section .wp-block-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5rem;
+  margin-block: 2rem 0;
+}
+
+.lf-page-section .wp-block-column {
+  min-width: min(100%, 16rem);
+  flex: 1 1 16rem;
+  padding: clamp(1.25rem, 3vw, 2rem);
+  border: 1px solid var(--gris-brd);
+  background: color-mix(in srgb, var(--blanco) 88%, transparent);
+}
+
+.lf-page-section--dark .wp-block-column {
+  border-color: #383838;
+  background: #171717;
+}
+
+.lf-page-section .wp-block-image img {
+  max-width: 100%;
+  height: auto;
+}
+
+.lf-page-section .wp-block-quote,
+.lf-page-section .callout {
+  margin: 2rem 0;
+  padding: 1.25rem 1.5rem;
+  border-inline-start: 3px solid var(--dorado);
+  background: var(--dorado-p);
+}
+
+@media (max-width: 640px) {
+  .lf-page-section {
+    padding-inline: 1.25rem;
+  }
+
+  .lf-page-section .wp-block-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* Callout blocks — used both in the Tiptap editor and public article pages */
 blockquote.callout {
   position: relative;
