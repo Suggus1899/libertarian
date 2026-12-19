@@ -41,6 +41,7 @@ require_once LF_HEADLESS_PATH . 'includes/page-patterns.php';
 require_once LF_HEADLESS_PATH . 'includes/rest-api.php';
 require_once LF_HEADLESS_PATH . 'includes/site-settings.php';
 require_once LF_HEADLESS_PATH . 'includes/site-settings-admin.php';
+require_once LF_HEADLESS_PATH . 'includes/forms.php';
 require_once LF_HEADLESS_PATH . 'includes/translator.php';
 require_once LF_HEADLESS_PATH . 'includes/webhook.php';
 

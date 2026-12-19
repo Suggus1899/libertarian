@@ -145,10 +145,12 @@ Los menús del pie se administran ahora por separado para **Navegación**, **Exp
 
 ## Fase 5 · Formularios, contactos y suscripciones
 
-- [ ] Ofrecer en WP Admin un editor de los formularios actuales con etiquetas, orden, campos opcionales, opciones, obligatoriedad, ayudas, consentimiento, mensajes, destinatarios verificados y plantillas permitidas. Mantener los campos imprescindibles para cada integración. Versionar el formulario asociado a cada envío.
-- [ ] Hacer que interfaz, validación Zod y [REST del plugin](../wordpress/lf-headless/includes/rest-api.php) apliquen las mismas reglas. Rechazar campos desconocidos. Conservar límites de frecuencia y validar de nuevo en servidor.
-- [ ] Confirmar éxito únicamente tras persistir en WordPress. Distinguir registro guardado de notificación enviada. Controlar duplicados por reintento, respuestas fallidas de Resend y Brevo y reenvíos autorizados desde el panel. Evitar datos personales en logs.
-- [ ] Permitir filtrar, marcar atendido, gestionar bajas, exportar con permiso, aplicar retención y borrar registros. Comprobar que una baja no se revierta al reintentar sincronizaciones. Restringir envíos de prueba a destinatarios controlados.
+- [x] Ofrecer en WP Admin un editor de los formularios actuales con etiquetas, orden, campos opcionales, opciones, obligatoriedad, ayudas, consentimiento, mensajes, destinatarios verificados y plantillas permitidas. Mantener los campos imprescindibles para cada integración. Versionar el formulario asociado a cada envío.
+- [x] Hacer que interfaz, validación Zod y [REST del plugin](../wordpress/lf-headless/includes/rest-api.php) apliquen las mismas reglas. Rechazar campos desconocidos. Conservar límites de frecuencia y validar de nuevo en servidor.
+- [x] Confirmar éxito únicamente tras persistir en WordPress. Distinguir registro guardado de notificación enviada. Controlar duplicados por reintento, respuestas fallidas de Resend y Brevo y reenvíos autorizados desde el panel. Evitar datos personales en logs.
+- [x] Permitir filtrar, marcar atendido, gestionar bajas, exportar con permiso, aplicar retención y borrar registros. Comprobar que una baja no se revierta al reintentar sincronizaciones. Restringir envíos de prueba a destinatarios controlados.
+
+**Verificación completada en LocalWP.** Pasan 25 comprobaciones PHP de Fase 5 (configuración, bloqueo de campos esenciales, rechazo de campos desconocidos/opciones retiradas, idempotencia sin duplicados, reintento autorizado, protección de baja ante sincronizaciones antiguas, rechazo de exportación CSV sin `manage_options` y restauración de revisiones), 46 de Fase 1, 46 de Fase 2, 33 pruebas Node, TypeScript, ESLint, `php -l` y `pnpm build`, además de revisión en WP Admin (`/wp-admin/edit.php?post_type=lf_contact&page=lf-form-settings`) y `GET /wp-json/lf/v1/form-schema`.
 
 **Salida.** Simular WP caído, proveedor caído, envío duplicado, datos inválidos y baja. Verificar el mensaje público y el registro privado en cada caso. **Reversión.** Restaurar configuración previa, pausar reintentos y conservar todas las solicitudes recibidas.
 

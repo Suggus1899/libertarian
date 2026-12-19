@@ -7,6 +7,7 @@ import { WpPageContent } from '@/components/WpPageContent';
 import { buildAlternates } from '@/lib/seo';
 import { getWpPageSectionsHtml } from '@/lib/wp-page-content';
 import { getWpPageData } from '@/lib/wp-pages';
+import { getWpFormSchema } from '@/lib/wp-forms';
 import { getWpSiteSettings } from '@/lib/wp-site-settings';
 
 type Props = {
@@ -46,7 +47,9 @@ export default async function ContactPage({ params }: Props) {
 
   const data = await loadContactPageData(locale);
   const cp = data.contactPage;
-  const settings = await getWpSiteSettings(locale === 'en' ? 'en' : 'es', { preview: (await draftMode()).isEnabled });
+  const isPreview = (await draftMode()).isEnabled;
+  const settings = await getWpSiteSettings(locale === 'en' ? 'en' : 'es', { preview: isPreview });
+  const formSchema = await getWpFormSchema(locale === 'en' ? 'en' : 'es', { preview: isPreview });
   const contactEmail = settings?.identity.contactEmail ?? 'info@libertarianforum.org';
   const visualLayout = getWpPageSectionsHtml(data.wpContentHtml);
 
@@ -56,7 +59,12 @@ export default async function ContactPage({ params }: Props) {
         <WpPageContent html={visualLayout} />
         <section className="bg-blanco px-6 py-16 lg:px-14">
           <div className="mx-auto max-w-3xl">
-            <ContactForm formTitle={cp.formTitle} serviceOptions={cp.serviceOptions} />
+            <ContactForm
+              formTitle={cp.formTitle}
+              serviceOptions={cp.serviceOptions}
+              schema={formSchema.contact}
+              formVersion={formSchema.version}
+            />
           </div>
         </section>
       </>
@@ -97,7 +105,12 @@ export default async function ContactPage({ params }: Props) {
             </a>
           </div>
 
-          <ContactForm formTitle={cp.formTitle} serviceOptions={cp.serviceOptions} />
+          <ContactForm
+            formTitle={cp.formTitle}
+            serviceOptions={cp.serviceOptions}
+            schema={formSchema.contact}
+            formVersion={formSchema.version}
+          />
         </div>
       </section>
     </>

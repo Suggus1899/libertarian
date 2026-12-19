@@ -1317,13 +1317,16 @@ add_filter(
 	'manage_lf_contact_posts_columns',
 	function () {
 		return array(
-			'cb'         => '<input type="checkbox" />',
-			'title'      => 'Remitente',
-			'lf_email'   => 'Email',
-			'lf_org'     => 'Organización',
-			'lf_service' => 'Servicio',
-			'lf_message' => 'Mensaje',
-			'date'       => 'Fecha',
+			'cb'                 => '<input type="checkbox" />',
+			'title'              => 'Remitente',
+			'lf_email'           => 'Email',
+			'lf_org'             => 'Organización',
+			'lf_service'         => 'Servicio',
+			'lf_message'         => 'Mensaje',
+			'lf_contact_status'  => 'Estado',
+			'lf_delivery_status' => 'Entrega',
+			'lf_locale'          => 'Idioma',
+			'date'               => 'Fecha',
 		);
 	}
 );
@@ -1340,6 +1343,14 @@ add_action(
 		if ( isset( $map[ $col ] ) ) {
 			$val = (string) get_post_meta( $post_id, $map[ $col ], true );
 			echo esc_html( 'lf_message' === $col ? wp_trim_words( $val, 18 ) : $val );
+			return;
+		}
+		if ( 'lf_contact_status' === $col ) {
+			echo esc_html( (string) get_post_meta( $post_id, '_lf_contact_status', true ) ?: 'new' );
+		} elseif ( 'lf_delivery_status' === $col ) {
+			echo esc_html( (string) get_post_meta( $post_id, '_lf_delivery_status', true ) ?: 'pending' );
+		} elseif ( 'lf_locale' === $col ) {
+			echo esc_html( strtoupper( (string) get_post_meta( $post_id, '_lf_locale', true ) ) );
 		}
 	},
 	10,
@@ -1350,10 +1361,12 @@ add_filter(
 	'manage_lf_subscriber_posts_columns',
 	function () {
 		return array(
-			'cb'        => '<input type="checkbox" />',
-			'title'     => 'Email',
-			'lf_locale' => 'Idioma',
-			'date'      => 'Suscrito',
+			'cb'                 => '<input type="checkbox" />',
+			'title'              => 'Email',
+			'lf_sub_status'      => 'Estado',
+			'lf_delivery_status' => 'Entrega',
+			'lf_locale'          => 'Idioma',
+			'date'               => 'Suscrito',
 		);
 	}
 );
@@ -1363,6 +1376,10 @@ add_action(
 	function ( $col, $post_id ) {
 		if ( 'lf_locale' === $col ) {
 			echo esc_html( strtoupper( (string) get_post_meta( $post_id, '_lf_locale', true ) ) );
+		} elseif ( 'lf_sub_status' === $col ) {
+			echo esc_html( '1' === (string) get_post_meta( $post_id, '_lf_unsubscribed', true ) ? 'unsubscribed' : 'active' );
+		} elseif ( 'lf_delivery_status' === $col ) {
+			echo esc_html( (string) get_post_meta( $post_id, '_lf_delivery_status', true ) ?: 'pending' );
 		}
 	},
 	10,

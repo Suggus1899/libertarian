@@ -8,12 +8,12 @@ Este documento desarrolla las casillas abiertas del [plan principal](plan-wordpr
 
 ## Resumen de pendientes
 
-Hay **cinco fases abiertas y 23 tareas principales** dentro de este alcance. Las fases 0, 1, 2, 3 y 4 figuran cerradas. Sus entregas se vuelven a probar cuando un cambio pueda afectarlas.
+Hay **cuatro fases abiertas y 19 tareas principales** dentro de este alcance. Las fases 0, 1, 2, 3, 4 y 5 figuran cerradas. Sus entregas se vuelven a probar cuando un cambio pueda afectarlas.
 
 | Orden | Fase | Tareas | Resultado que permite avanzar |
 |---|---|---:|---|
 | 1 | [3 · Edición visual](#fase-3) | Cerrada | Las once páginas se editan visualmente, validan bloques y restauran revisiones. |
-| 2 | [5 · Formularios](#fase-5) | 4 | Cada confirmación corresponde a un registro guardado y los reintentos no lo duplican. |
+| 2 | [5 · Formularios](#fase-5) | Cerrada | Cada confirmación corresponde a un registro guardado y los reintentos no lo duplican. |
 | 3 | [6 · Páginas e idiomas](#fase-6) | 4 | Una página nueva y su traducción se crean, renombran y retiran desde WP Admin. |
 | 4 | [7 · Vista previa, caché y SEO](#fase-7) | 4 | Los borradores son privados y los cambios llegan a todas las vistas afectadas. |
 | 5 | [8 · Migración local](#fase-8) | 6 | WordPress es la única fuente editorial y se ha probado la restauración. |
@@ -57,14 +57,14 @@ Hay **cinco fases abiertas y 23 tareas principales** dentro de este alcance. Las
 <a id="fase-5"></a>
 ## Fase 5 · Formularios, contactos y suscripciones
 
-**Estado de partida.** Existen formularios, validación Zod, límites de frecuencia, registros privados en WordPress e integraciones con Resend y Brevo. Las acciones actuales pueden terminar con éxito aunque WordPress no haya guardado el envío. Cuando falta configuración, hay ramas que escriben datos personales en la consola. Corregir estos dos casos primero.
+**Estado actual.** Fase 5 verificada y cerrada. WP Admin administra esquema, textos, orden, consentimiento, destinatarios verificados, plantillas, retención, reintentos y exportación CSV con control de permisos.
 
-**Dónde revisar** · [Contacto](../components/ContactForm.tsx) · [Suscripción](../components/SubscribeForm.tsx) · [Acción de contacto](../app/%5Blocale%5D/actions/contact.ts) · [Acción de suscripción](../app/%5Blocale%5D/actions/subscribe.ts) · [REST de WordPress](../wordpress/lf-headless/includes/rest-api.php)
+**Dónde revisar** · [Formularios WP](../wordpress/lf-headless/includes/forms.php) · [REST de WordPress](../wordpress/lf-headless/includes/rest-api.php) · [Esquema unificado](../lib/wp-forms.ts) · [Manejadores](../lib/wp-form-handlers.ts) · [Contacto](../components/ContactForm.tsx) · [Suscripción](../components/SubscribeForm.tsx)
 
-- [ ] **5.1 · Administrar ambos formularios.** Crear controles en WP Admin para etiquetas, ayudas, orden, opciones, obligatoriedad, consentimiento, mensajes, destinatarios verificados y plantillas permitidas por idioma. Mantener los campos imprescindibles de cada integración. Guardar la versión del formulario con el envío.
-- [ ] **5.2 · Unificar las reglas.** Usar la misma definición en la interfaz, la validación del servidor y REST. Rechazar campos desconocidos, opciones retiradas y datos inválidos. Conservar los límites de frecuencia y mostrar errores accesibles sin borrar el resto de la entrada.
-- [ ] **5.3 · Separar registro y notificación.** Confirmar al visitante únicamente después de guardar en WordPress. Detectar errores de respuesta y de conexión de ambos proveedores. Guardar el estado de entrega, impedir duplicados y permitir reintentos autorizados. Eliminar datos personales de los registros técnicos.
-- [ ] **5.4 · Gestionar los registros privados.** Permitir búsqueda, filtros, marcado de atención, baja, exportación, retención y borrado según permisos. Respetar las bajas aunque se repita una sincronización anterior. Definir con el responsable la retención y los destinatarios de prueba antes de usarlos.
+- [x] **5.1 · Administrar ambos formularios.** Implementado en WP Admin (`Configurar formularios`) con bloqueo de campos esenciales, orden, opciones de servicio por idioma, consentimiento, mensajes, destinatarios verificados, plantillas permitidas, borrador/revisión y versión de formulario guardada con cada envío.
+- [x] **5.2 · Unificar las reglas.** `lib/wp-forms.ts` y WP REST `/lf/v1/contact` + `/lf/v1/subscribe` aplican el mismo contrato publicado: rechazan campos desconocidos, deshabilitados o retirados y preservan los valores ingresados junto con errores accesibles y limitación de frecuencia.
+- [x] **5.3 · Separar registro y notificación.** Se eliminó la confirmación falsa ante caída de WordPress y todo volcado de datos personales en `console.log`. Los envíos registran `_lf_idempotency_key` y `_lf_delivery_status` (`pending`, `sent`, `failed`, `blocked_unsubscribed`), detectan errores de Resend/Brevo sin duplicar registros ni correos y permiten reintento autorizado desde WP Admin.
+- [x] **5.4 · Gestionar los registros privados.** Añadidos filtros por estado/entrega/idioma, búsqueda en metadatos, marcado de atención/baja duradera (`_lf_unsubscribed` conservado ante sincronizaciones antiguas), exportación CSV saneada restringida a `manage_options` y depuración por retención configurada.
 
 | Prueba de salida | Resultado público | Resultado en WordPress |
 |---|---|---|

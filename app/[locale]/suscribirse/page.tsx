@@ -1,9 +1,11 @@
 import { setRequestLocale } from 'next-intl/server';
 import { Metadata } from 'next';
+import { draftMode } from 'next/headers';
 import { PageHero } from '@/components/PageHero';
 import { SubscribeForm } from '@/components/SubscribeForm';
 import { WpPageContent } from '@/components/WpPageContent';
 import { buildAlternates } from '@/lib/seo';
+import { getWpFormSchema } from '@/lib/wp-forms';
 import { getWpPageSectionsHtml } from '@/lib/wp-page-content';
 import { getWpPageData } from '@/lib/wp-pages';
 
@@ -35,6 +37,8 @@ export default async function SubscribePage({ params }: Props) {
 
   const data = await loadSubscribePageData(locale);
   const sp = data.subscribePage;
+  const isPreview = (await draftMode()).isEnabled;
+  const formSchema = await getWpFormSchema(locale === 'en' ? 'en' : 'es', { preview: isPreview });
   const visualLayout = getWpPageSectionsHtml(data.wpContentHtml);
 
   if (visualLayout) {
@@ -42,7 +46,9 @@ export default async function SubscribePage({ params }: Props) {
       <>
         <WpPageContent html={visualLayout} />
         <section className="bg-blanco px-6 py-20 text-center lg:px-14">
-          <div className="mx-auto max-w-2xl"><SubscribeForm /></div>
+          <div className="mx-auto max-w-2xl">
+            <SubscribeForm schema={formSchema.subscribe} formVersion={formSchema.version} />
+          </div>
         </section>
       </>
     );
@@ -62,7 +68,7 @@ export default async function SubscribePage({ params }: Props) {
       <div className="gold-divider" />
       <section className="bg-blanco px-6 py-20 text-center lg:px-14">
         <div className="mx-auto max-w-2xl">
-          <SubscribeForm />
+          <SubscribeForm schema={formSchema.subscribe} formVersion={formSchema.version} />
         </div>
       </section>
     </>

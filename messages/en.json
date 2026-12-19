@@ -315,7 +315,11 @@
       "messageTooShort": "Message must be at least 10 characters.",
       "invalidInput": "Please check the form fields.",
       "sendFailed": "Could not send the message. Please try again later.",
-      "rateLimited": "Too many attempts. Please wait an hour and try again."
+      "rateLimited": "Too many attempts. Please wait an hour and try again.",
+      "consentRequired": "You must accept the consent notice before sending.",
+      "requiredField": "This field is required.",
+      "invalidOption": "Please select a valid option.",
+      "unknownField": "An unsupported field was submitted."
     }
   },
   "teamPage": {
@@ -387,7 +391,11 @@
     "success": "✓ Subscription successful. Check your email to confirm.",
     "errors": {
       "invalidEmail": "Invalid email address.",
-      "rateLimited": "Too many subscriptions from your IP. Please wait an hour."
+      "rateLimited": "Too many subscriptions from your IP. Please wait an hour.",
+      "consentRequired": "You must confirm consent to subscribe.",
+      "sendFailed": "Could not complete your subscription. Please try again later.",
+      "invalidInput": "Please review your email address.",
+      "unknownField": "An unsupported field was submitted."
     }
   },
   "donatePage": {

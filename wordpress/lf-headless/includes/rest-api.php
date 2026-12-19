@@ -245,24 +245,34 @@ function lf_rest_increment_views( WP_REST_Request $request ) {
 }
 
 function lf_rest_save_contact( WP_REST_Request $request ) {
-	$params  = $request->get_json_params();
-	$name    = sanitize_text_field( $params['name'] ?? '' );
-	$email   = sanitize_email( $params['email'] ?? '' );
-	$org     = sanitize_text_field( $params['org'] ?? '' );
-	$country = sanitize_text_field( $params['country'] ?? '' );
-	$service = sanitize_text_field( $params['service'] ?? '' );
-	$message = sanitize_textarea_field( $params['message'] ?? '' );
-	$locale  = sanitize_key( $params['locale'] ?? 'es' );
+	$raw_params = $request->get_json_params();
+	$params     = is_array( $raw_params ) ? $raw_params : array();
+	$clean      = lf_forms_validate_contact_payload( $params );
+	if ( is_wp_error( $clean ) ) {
+		return $clean;
+	}
 
-	if ( '' === $name || ! is_email( $email ) || '' === $message || ! in_array( $locale, array( 'es', 'en' ), true ) ) {
-		return new WP_Error( 'invalid_payload', 'Faltan campos obligatorios.', array( 'status' => 400 ) );
+	$existing_id = lf_forms_find_by_idempotency( 'lf_contact', $clean['idempotencyKey'] );
+	if ( $existing_id > 0 ) {
+		$delivery_status = (string) get_post_meta( $existing_id, '_lf_delivery_status', true ) ?: 'pending';
+		return rest_ensure_response(
+			array(
+				'id'               => $existing_id,
+				'saved'            => true,
+				'duplicate'        => true,
+				'formVersion'      => (int) ( get_post_meta( $existing_id, '_lf_form_version', true ) ?: $clean['formVersion'] ),
+				'deliveryStatus'   => $delivery_status,
+				'skipNotification' => ( 'sent' === $delivery_status ),
+				'deliveryConfig'   => lf_forms_delivery_policy( 'contact' ),
+			)
+		);
 	}
 
 	$post_id = wp_insert_post(
 		array(
 			'post_type'   => 'lf_contact',
 			'post_status' => 'publish',
-			'post_title'  => sprintf( '%s <%s>', $name, $email ),
+			'post_title'  => sprintf( '%s <%s>', $clean['name'], $clean['email'] ),
 		),
 		true
 	);
@@ -271,29 +281,63 @@ function lf_rest_save_contact( WP_REST_Request $request ) {
 		return $post_id;
 	}
 
-	update_post_meta( $post_id, '_lf_name', $name );
-	update_post_meta( $post_id, '_lf_email', $email );
-	update_post_meta( $post_id, '_lf_org', $org );
-	update_post_meta( $post_id, '_lf_country', $country );
-	update_post_meta( $post_id, '_lf_service', $service );
-	update_post_meta( $post_id, '_lf_message', $message );
-	update_post_meta( $post_id, '_lf_locale', $locale );
+	update_post_meta( $post_id, '_lf_name', $clean['name'] );
+	update_post_meta( $post_id, '_lf_email', $clean['email'] );
+	update_post_meta( $post_id, '_lf_org', $clean['org'] );
+	update_post_meta( $post_id, '_lf_country', $clean['country'] );
+	update_post_meta( $post_id, '_lf_service', $clean['service'] );
+	update_post_meta( $post_id, '_lf_message', $clean['message'] );
+	update_post_meta( $post_id, '_lf_locale', $clean['locale'] );
+	update_post_meta( $post_id, '_lf_form_version', $clean['formVersion'] );
+	update_post_meta( $post_id, '_lf_contact_status', 'new' );
+	update_post_meta( $post_id, '_lf_delivery_status', 'pending' );
+	update_post_meta( $post_id, '_lf_delivery_attempts', 0 );
+	if ( '' !== $clean['idempotencyKey'] ) {
+		update_post_meta( $post_id, '_lf_idempotency_key', $clean['idempotencyKey'] );
+	}
+	if ( $clean['consent'] ) {
+		update_post_meta( $post_id, '_lf_consent', '1' );
+		update_post_meta( $post_id, '_lf_consent_at', gmdate( 'c' ) );
+	}
 
 	return rest_ensure_response(
 		array(
-			'id'    => $post_id,
-			'saved' => true,
+			'id'               => $post_id,
+			'saved'            => true,
+			'duplicate'        => false,
+			'formVersion'      => $clean['formVersion'],
+			'deliveryStatus'   => 'pending',
+			'skipNotification' => false,
+			'deliveryConfig'   => lf_forms_delivery_policy( 'contact' ),
 		)
 	);
 }
 
 function lf_rest_save_subscriber( WP_REST_Request $request ) {
-	$params = $request->get_json_params();
-	$email  = sanitize_email( $params['email'] ?? '' );
-	$locale = sanitize_key( $params['locale'] ?? 'es' );
+	$raw_params = $request->get_json_params();
+	$params     = is_array( $raw_params ) ? $raw_params : array();
+	$clean      = lf_forms_validate_subscribe_payload( $params );
+	if ( is_wp_error( $clean ) ) {
+		return $clean;
+	}
 
-	if ( ! is_email( $email ) || ! in_array( $locale, array( 'es', 'en' ), true ) ) {
-		return new WP_Error( 'invalid_email', 'Correo electrónico inválido.', array( 'status' => 400 ) );
+	$existing_idem = lf_forms_find_by_idempotency( 'lf_subscriber', $clean['idempotencyKey'] );
+	if ( $existing_idem > 0 ) {
+		$unsubscribed    = '1' === (string) get_post_meta( $existing_idem, '_lf_unsubscribed', true );
+		$delivery_status = $unsubscribed ? 'blocked_unsubscribed' : ( (string) get_post_meta( $existing_idem, '_lf_delivery_status', true ) ?: 'pending' );
+		return rest_ensure_response(
+			array(
+				'id'               => $existing_idem,
+				'created'          => false,
+				'duplicate'        => true,
+				'saved'            => true,
+				'unsubscribed'     => $unsubscribed,
+				'formVersion'      => (int) ( get_post_meta( $existing_idem, '_lf_form_version', true ) ?: $clean['formVersion'] ),
+				'deliveryStatus'   => $delivery_status,
+				'skipNotification' => ( $unsubscribed || 'sent' === $delivery_status ),
+				'deliveryConfig'   => lf_forms_delivery_policy( 'subscribe' ),
+			)
+		);
 	}
 
 	$existing = get_posts(
@@ -303,18 +347,65 @@ function lf_rest_save_subscriber( WP_REST_Request $request ) {
 			'posts_per_page' => 1,
 			'fields'         => 'ids',
 			'meta_key'       => '_lf_email',
-			'meta_value'     => $email,
+			'meta_value'     => $clean['email'],
 		)
 	);
 
 	if ( ! empty( $existing ) ) {
-		$sub_id = (int) $existing[0];
-		update_post_meta( $sub_id, '_lf_locale', $locale );
+		$sub_id          = (int) $existing[0];
+		$is_unsubscribed = '1' === (string) get_post_meta( $sub_id, '_lf_unsubscribed', true );
+		$unsub_at        = (int) get_post_meta( $sub_id, '_lf_unsubscribed_at', true );
+
+		// Conserva la baja ante cualquier sincronización antigua o reintento repetido.
+		if ( $is_unsubscribed && ( $clean['sync'] || $clean['submittedAt'] <= $unsub_at ) ) {
+			update_post_meta( $sub_id, '_lf_delivery_status', 'blocked_unsubscribed' );
+			return rest_ensure_response(
+				array(
+					'id'               => $sub_id,
+					'created'          => false,
+					'duplicate'        => false,
+					'saved'            => true,
+					'unsubscribed'     => true,
+					'formVersion'      => $clean['formVersion'],
+					'deliveryStatus'   => 'blocked_unsubscribed',
+					'skipNotification' => true,
+					'deliveryConfig'   => lf_forms_delivery_policy( 'subscribe' ),
+				)
+			);
+		}
+
+		update_post_meta( $sub_id, '_lf_locale', $clean['locale'] );
+		update_post_meta( $sub_id, '_lf_form_version', $clean['formVersion'] );
+		if ( '' !== $clean['idempotencyKey'] ) {
+			update_post_meta( $sub_id, '_lf_idempotency_key', $clean['idempotencyKey'] );
+		}
+		if ( $is_unsubscribed ) {
+			return rest_ensure_response(
+				array(
+					'id'               => $sub_id,
+					'created'          => false,
+					'duplicate'        => false,
+					'saved'            => true,
+					'unsubscribed'     => true,
+					'formVersion'      => $clean['formVersion'],
+					'deliveryStatus'   => 'blocked_unsubscribed',
+					'skipNotification' => true,
+					'deliveryConfig'   => lf_forms_delivery_policy( 'subscribe' ),
+				)
+			);
+		}
+
 		return rest_ensure_response(
 			array(
-				'id'      => $sub_id,
-				'created' => false,
-				'saved'   => true,
+				'id'               => $sub_id,
+				'created'          => false,
+				'duplicate'        => false,
+				'saved'            => true,
+				'unsubscribed'     => false,
+				'formVersion'      => $clean['formVersion'],
+				'deliveryStatus'   => (string) get_post_meta( $sub_id, '_lf_delivery_status', true ) ?: 'pending',
+				'skipNotification' => false,
+				'deliveryConfig'   => lf_forms_delivery_policy( 'subscribe' ),
 			)
 		);
 	}
@@ -323,7 +414,7 @@ function lf_rest_save_subscriber( WP_REST_Request $request ) {
 		array(
 			'post_type'   => 'lf_subscriber',
 			'post_status' => 'publish',
-			'post_title'  => $email,
+			'post_title'  => $clean['email'],
 		),
 		true
 	);
@@ -332,14 +423,31 @@ function lf_rest_save_subscriber( WP_REST_Request $request ) {
 		return $sub_id;
 	}
 
-	update_post_meta( $sub_id, '_lf_email', $email );
-	update_post_meta( $sub_id, '_lf_locale', $locale );
+	update_post_meta( $sub_id, '_lf_email', $clean['email'] );
+	update_post_meta( $sub_id, '_lf_locale', $clean['locale'] );
+	update_post_meta( $sub_id, '_lf_form_version', $clean['formVersion'] );
+	update_post_meta( $sub_id, '_lf_unsubscribed', '0' );
+	update_post_meta( $sub_id, '_lf_delivery_status', 'pending' );
+	update_post_meta( $sub_id, '_lf_delivery_attempts', 0 );
+	if ( '' !== $clean['idempotencyKey'] ) {
+		update_post_meta( $sub_id, '_lf_idempotency_key', $clean['idempotencyKey'] );
+	}
+	if ( $clean['consent'] ) {
+		update_post_meta( $sub_id, '_lf_consent', '1' );
+		update_post_meta( $sub_id, '_lf_consent_at', gmdate( 'c' ) );
+	}
 
 	return rest_ensure_response(
 		array(
-			'id'      => $sub_id,
-			'created' => true,
-			'saved'   => true,
+			'id'               => $sub_id,
+			'created'          => true,
+			'duplicate'        => false,
+			'saved'            => true,
+			'unsubscribed'     => false,
+			'formVersion'      => $clean['formVersion'],
+			'deliveryStatus'   => 'pending',
+			'skipNotification' => false,
+			'deliveryConfig'   => lf_forms_delivery_policy( 'subscribe' ),
 		)
 	);
 }

@@ -39,6 +39,25 @@ export interface WpContactPayload {
   service?: string;
   message: string;
   locale: string;
+  consent?: boolean;
+  formVersion?: number;
+  idempotencyKey?: string;
+}
+
+export interface WpFormSaveResult {
+  saved: boolean;
+  id?: number;
+  duplicate?: boolean;
+  skipNotification?: boolean;
+  unsubscribed?: boolean;
+  formVersion?: number;
+  deliveryStatus?: string;
+  deliveryConfig?: {
+    recipients?: string[];
+    template?: string;
+    brevoListId?: number;
+  };
+  errorCode?: string;
 }
 
 export function normalizeLocale(locale: string): WpLocale {
@@ -173,19 +192,102 @@ export async function incrementEssayViews(wpId: number): Promise<number | null> 
   }
 }
 
+export async function wpMutateRestOutcome<T = Record<string, unknown>>(
+  path: string,
+  body: unknown,
+): Promise<{ ok: true; data: T } | { ok: false; code: string; httpStatus?: number }> {
+  const baseUrl = process.env.WP_REST_URL?.trim().replace(/\/$/, '');
+  const secret = process.env.WP_API_SECRET?.trim();
+  if (!baseUrl || !secret) {
+    return { ok: false, code: 'not_configured' };
+  }
+
+  const cleanPath = path.startsWith('/') ? path : `/${path}`;
+  let res: Response;
+  try {
+    res = await fetch(`${baseUrl}${cleanPath}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-LF-Secret': secret,
+      },
+      body: JSON.stringify(body),
+      cache: 'no-store',
+    });
+  } catch {
+    return { ok: false, code: 'network_error' };
+  }
+
+  if (!res.ok) {
+    if (res.status === 400) {
+      try {
+        const errJson = (await res.json()) as { code?: string };
+        return { ok: false, code: errJson.code || 'invalid_payload', httpStatus: 400 };
+      } catch {
+        return { ok: false, code: 'invalid_payload', httpStatus: 400 };
+      }
+    }
+    return { ok: false, code: 'http_error', httpStatus: res.status };
+  }
+
+  try {
+    const data = (await res.json()) as T;
+    return { ok: true, data };
+  } catch {
+    return { ok: false, code: 'invalid_json', httpStatus: res.status };
+  }
+}
+
 export async function saveContactToWp(
   payload: WpContactPayload,
-): Promise<{ saved: boolean; id?: number }> {
-  const data = await wpMutateRest<{ saved?: boolean; id?: number }>('/lf/v1/contact', payload);
-  if (!data) return { saved: false };
-  return { saved: Boolean(data.saved), id: data.id };
+): Promise<WpFormSaveResult> {
+  const body: Record<string, unknown> = {
+    name: payload.name,
+    email: payload.email,
+    org: payload.org ?? '',
+    country: payload.country ?? '',
+    service: payload.service ?? '',
+    message: payload.message,
+    locale: payload.locale,
+  };
+  if (payload.consent) body.consent = true;
+  if (payload.formVersion) body.formVersion = payload.formVersion;
+  if (payload.idempotencyKey) body.idempotencyKey = payload.idempotencyKey;
+
+  const outcome = await wpMutateRestOutcome<WpFormSaveResult>('/lf/v1/contact', body);
+  if (!outcome.ok) {
+    return { saved: false, errorCode: outcome.code };
+  }
+  return { ...outcome.data, saved: Boolean(outcome.data.saved) };
 }
 
 export async function saveSubscriberToWp(payload: {
   email: string;
   locale: string;
-}): Promise<{ saved: boolean; id?: number }> {
-  const data = await wpMutateRest<{ saved?: boolean; id?: number }>('/lf/v1/subscribe', payload);
-  if (!data) return { saved: false };
-  return { saved: Boolean(data.saved), id: data.id };
+  consent?: boolean;
+  formVersion?: number;
+  idempotencyKey?: string;
+}): Promise<WpFormSaveResult> {
+  const body: Record<string, unknown> = {
+    email: payload.email,
+    locale: payload.locale,
+  };
+  if (payload.consent) body.consent = true;
+  if (payload.formVersion) body.formVersion = payload.formVersion;
+  if (payload.idempotencyKey) body.idempotencyKey = payload.idempotencyKey;
+
+  const outcome = await wpMutateRestOutcome<WpFormSaveResult>('/lf/v1/subscribe', body);
+  if (!outcome.ok) {
+    return { saved: false, errorCode: outcome.code };
+  }
+  return { ...outcome.data, saved: Boolean(outcome.data.saved) };
+}
+
+export async function recordFormDeliveryStatus(
+  id: number,
+  status: 'pending' | 'sent' | 'failed',
+  errorCode = '',
+): Promise<void> {
+  if (!Number.isInteger(id) || id <= 0) return;
+  await wpMutateRestOutcome('/lf/v1/forms/delivery', { id, status, errorCode }).catch(() => null);
 }
