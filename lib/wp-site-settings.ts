@@ -13,6 +13,13 @@ export interface WpMenuItem {
   children: WpMenuItem[];
 }
 
+export interface WpFooterMenuGroup {
+  id: 'navigation' | 'explore' | 'legal';
+  heading: string;
+  assigned: boolean;
+  items: WpMenuItem[];
+}
+
 export interface WpSiteSettings {
   identity: {
     name: string;
@@ -44,7 +51,7 @@ export interface WpSiteSettings {
   texts: WpUiTextOverrides;
   menus: {
     primary: WpMenuItem[];
-    footer: WpMenuItem[];
+    footer: WpFooterMenuGroup[];
   };
 }
 
@@ -139,6 +146,31 @@ const MenuItemSchema: z.ZodType<WpMenuItem> = z.lazy(() => z.object({
   children: z.array(MenuItemSchema).max(100),
 }));
 
+const FooterMenuGroupSchema: z.ZodType<WpFooterMenuGroup> = z.object({
+  id: z.enum(['navigation', 'explore', 'legal']),
+  heading: z.string().max(300),
+  assigned: z.boolean(),
+  items: z.array(MenuItemSchema).max(100),
+});
+
+const FooterMenusSchema: z.ZodType<WpFooterMenuGroup[]> = z.preprocess((value) => {
+  if (!Array.isArray(value)) return value;
+
+  const isLegacyMenu = value.every((item) => (
+    Boolean(item)
+    && typeof item === 'object'
+    && 'label' in item
+    && !('items' in item)
+  ));
+  if (!isLegacyMenu) return value;
+
+  return [
+    { id: 'navigation', heading: '', assigned: value.length > 0, items: value },
+    { id: 'explore', heading: '', assigned: false, items: [] },
+    { id: 'legal', heading: '', assigned: false, items: [] },
+  ];
+}, z.array(FooterMenuGroupSchema).max(3));
+
 export const WpSiteSettingsSchema: z.ZodType<WpSiteSettings> = z.object({
   identity: z.object({
     name: z.string().min(1).max(200),
@@ -170,7 +202,7 @@ export const WpSiteSettingsSchema: z.ZodType<WpSiteSettings> = z.object({
   texts: UiTextOverridesSchema,
   menus: z.object({
     primary: z.array(MenuItemSchema).max(100),
-    footer: z.array(MenuItemSchema).max(100),
+    footer: FooterMenusSchema,
   }),
 });
 

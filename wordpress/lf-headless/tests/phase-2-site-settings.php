@@ -48,7 +48,8 @@ $old_locations    = get_nav_menu_locations();
 try {
 	wp_set_current_user( $admin_id );
 	$defaults = lf_site_settings_defaults();
-	$check( isset( get_registered_nav_menus()['lf_primary_en'], get_registered_nav_menus()['lf_footer_en'] ), 'English primary and footer menu locations must be registered.' );
+	$registered_menus = get_registered_nav_menus();
+	$check( isset( $registered_menus['lf_primary_en'], $registered_menus['lf_footer_en'], $registered_menus['lf_footer_explore_en'], $registered_menus['lf_footer_legal_en'] ), 'English primary navigation and all three footer menu locations must be registered.' );
 	$check( lf_site_settings_contrast_ratio( $defaults['appearance']['accent_light'], '#FFFFFF' ) >= 4.5, 'The default light accent must meet 4.5:1 contrast on white.' );
 	$check( lf_site_settings_contrast_ratio( $defaults['appearance']['accent_dark'], '#0D0D0D' ) >= 4.5, 'The default dark accent must meet 4.5:1 contrast on black.' );
 
@@ -133,6 +134,8 @@ try {
 	$menu_item_ids[] = (int) $child_id;
 	$locations = is_array( $old_locations ) ? $old_locations : array();
 	$locations['lf_primary_en'] = $menu_id;
+	$locations['lf_footer_en'] = $menu_id;
+	$locations['lf_footer_explore_en'] = $menu_id;
 	set_theme_mod( 'nav_menu_locations', $locations );
 
 	$menu_tree = lf_site_settings_get_menu( 'lf_primary_en', 'en' );
@@ -191,6 +194,11 @@ try {
 	$check( ! is_array( $public_data ) || ! isset( $public_data['secret'], $public_data['preview_secret'], $public_data['revalidate_secret'] ), 'The public payload must not expose integration secrets.' );
 	$check( false === strpos( (string) $public_json, (string) $secret ), 'The public response must not contain the integration secret value.' );
 	$check( isset( $public_data['menus']['primary'][0]['children'][0] ), 'The public response must include the selected English menu tree.' );
+	$footer_menus = $public_data['menus']['footer'] ?? array();
+	$check( array( 'navigation', 'explore', 'legal' ) === array_column( $footer_menus, 'id' ), 'The public footer contract must preserve the three visual menu groups.' );
+	$check( true === ( $footer_menus[0]['assigned'] ?? false ) && true === ( $footer_menus[1]['assigned'] ?? false ), 'Each assigned WordPress footer menu must be marked as managed.' );
+	$check( 'Navigation' === ( $footer_menus[0]['heading'] ?? '' ) && 'Explore' === ( $footer_menus[1]['heading'] ?? '' ), 'Footer headings must use their localized WordPress text fields.' );
+	$check( 'English section' === ( $footer_menus[0]['items'][0]['label'] ?? '' ), 'The primary footer group must return its assigned menu tree.' );
 	$check( is_string( $public_data['identity']['iconUrl'] ?? null ) && '' !== $public_data['identity']['iconUrl'], 'A WordPress media icon must be exposed to the public frontend contract.' );
 	$check( 'image/png' === ( $public_data['identity']['iconMime'] ?? '' ), 'The public frontend contract must preserve the uploaded icon MIME type.' );
 
@@ -237,6 +245,7 @@ try {
 	$check( 'Restored contact' === $restored_settings['texts']['en']['nav']['contacto'], 'Restoring a revision must recover localized global copy.' );
 	$restored_locations = get_nav_menu_locations();
 	$check( (int) ( $old_locations['lf_primary_en'] ?? 0 ) === (int) ( $restored_locations['lf_primary_en'] ?? 0 ), 'Restoring a revision must recover the previous English menu assignment.' );
+	$check( (int) ( $old_locations['lf_footer_explore_en'] ?? 0 ) === (int) ( $restored_locations['lf_footer_explore_en'] ?? 0 ), 'Restoring a revision must recover the previous footer group assignment.' );
 
 	fwrite( STDOUT, "PASS $checks Phase 2 WordPress checks\n" );
 } catch ( Throwable $error ) {

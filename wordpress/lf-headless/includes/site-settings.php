@@ -176,8 +176,12 @@ function lf_site_settings_register_menu_locations(): void {
 		array(
 			'lf_primary_es' => lf_admin_text( 'Principal · Español', 'Primary · Spanish' ),
 			'lf_primary_en' => lf_admin_text( 'Principal · Inglés', 'Primary · English' ),
-			'lf_footer_es'  => lf_admin_text( 'Pie · Español', 'Footer · Spanish' ),
-			'lf_footer_en'  => lf_admin_text( 'Pie · Inglés', 'Footer · English' ),
+			'lf_footer_es'        => lf_admin_text( 'Pie · Navegación · Español', 'Footer · Navigation · Spanish' ),
+			'lf_footer_en'        => lf_admin_text( 'Pie · Navegación · Inglés', 'Footer · Navigation · English' ),
+			'lf_footer_explore_es' => lf_admin_text( 'Pie · Explorar · Español', 'Footer · Explore · Spanish' ),
+			'lf_footer_explore_en' => lf_admin_text( 'Pie · Explorar · Inglés', 'Footer · Explore · English' ),
+			'lf_footer_legal_es'   => lf_admin_text( 'Pie · Legal · Español', 'Footer · Legal · Spanish' ),
+			'lf_footer_legal_en'   => lf_admin_text( 'Pie · Legal · Inglés', 'Footer · Legal · English' ),
 		)
 	);
 }
@@ -403,6 +407,23 @@ function lf_site_settings_public_payload( string $locale, bool $preview = false 
 	$emblem    = lf_site_settings_attachment( (int) $identity['emblem_id'] );
 	$icon      = lf_site_settings_attachment( (int) $identity['icon_id'] );
 	$og_image  = lf_site_settings_attachment( (int) $identity['og_image_id'] );
+	$menu_locations = get_nav_menu_locations();
+	$footer_menus = array();
+	foreach (
+		array(
+			'navigation' => array( 'location' => 'lf_footer_' . $locale, 'text' => 'navigation' ),
+			'explore'    => array( 'location' => 'lf_footer_explore_' . $locale, 'text' => 'explore' ),
+			'legal'      => array( 'location' => 'lf_footer_legal_' . $locale, 'text' => 'legal' ),
+		) as $group_id => $group
+	) {
+		$location = $group['location'];
+		$footer_menus[] = array(
+			'id'       => $group_id,
+			'heading'  => (string) $settings['texts'][ $locale ]['footer'][ $group['text'] ],
+			'assigned' => ! empty( $menu_locations[ $location ] ),
+			'items'    => lf_site_settings_get_menu( $location, $locale ),
+		);
+	}
 
 	return array(
 		'identity'   => array(
@@ -435,7 +456,7 @@ function lf_site_settings_public_payload( string $locale, bool $preview = false 
 		'texts'      => $settings['texts'][ $locale ],
 		'menus'      => array(
 			'primary' => lf_site_settings_get_menu( 'lf_primary_' . $locale, $locale ),
-			'footer'  => lf_site_settings_get_menu( 'lf_footer_' . $locale, $locale ),
+			'footer'  => $footer_menus,
 		),
 	);
 }

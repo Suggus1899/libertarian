@@ -54,7 +54,11 @@ const settingsFixture: WpSiteSettings = {
         children: [],
       }],
     }],
-    footer: [],
+    footer: [
+      { id: 'navigation', heading: 'Navigation', assigned: false, items: [] },
+      { id: 'explore', heading: 'Explore', assigned: true, items: [] },
+      { id: 'legal', heading: 'Legal', assigned: false, items: [] },
+    ],
   },
 };
 
@@ -67,6 +71,40 @@ test('site-settings contract rejects unsafe menu destinations', () => {
   const invalid = structuredClone(settingsFixture);
   invalid.menus.primary[0].href = 'javascript:alert(1)';
   assert.equal(WpSiteSettingsSchema.safeParse(invalid).success, false);
+});
+
+test('footer menus preserve their three configurable groups and may hide an assigned empty group', () => {
+  const result = WpSiteSettingsSchema.parse(settingsFixture);
+
+  assert.deepEqual(result.menus.footer.map((group) => group.id), ['navigation', 'explore', 'legal']);
+  assert.equal(result.menus.footer[1].assigned, true);
+  assert.deepEqual(result.menus.footer[1].items, []);
+});
+
+test('site-settings contract adapts the previous single footer menu payload', () => {
+  const legacyMenu = {
+    id: 3,
+    label: 'About',
+    ariaLabel: '',
+    href: '/nosotros',
+    external: false,
+    target: '_self' as const,
+    cta: false,
+    children: [],
+  };
+  const legacyPayload = structuredClone(settingsFixture) as unknown as {
+    menus: { footer: unknown };
+  };
+  legacyPayload.menus.footer = [legacyMenu];
+
+  const result = WpSiteSettingsSchema.safeParse(legacyPayload);
+
+  assert.equal(result.success, true);
+  if (result.success) {
+    assert.equal(result.data.menus.footer[0].assigned, true);
+    assert.deepEqual(result.data.menus.footer[0].items, [legacyMenu]);
+    assert.equal(result.data.menus.footer[1].assigned, false);
+  }
 });
 
 test('message overrides only replace keys that exist in the locale fallback', () => {

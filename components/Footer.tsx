@@ -4,7 +4,7 @@ import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { Link } from '@/i18n/routing';
 import { SiteMenuLink } from './SiteMenuLink';
-import type { WpMenuItem, WpSiteSettings } from '@/lib/wp-site-settings';
+import type { WpFooterMenuGroup, WpMenuItem, WpSiteSettings } from '@/lib/wp-site-settings';
 
 type FooterEntry = Omit<WpMenuItem, 'id' | 'children' | 'ariaLabel' | 'cta' | 'external' | 'target'> & {
   id: string | number;
@@ -43,7 +43,7 @@ export function Footer({
   siteName?: string;
 }) {
   const t = useTranslations();
-  const footerMenu: FooterEntry[] = settings?.menus.footer ?? [];
+  const footerMenus: WpFooterMenuGroup[] = settings?.menus.footer ?? [];
   const fallbackGroups: Array<{ id: string; heading: string; items: FooterEntry[] }> = [
     {
       id: 'navigation',
@@ -76,9 +76,17 @@ export function Footer({
     },
   ];
 
-  const menuGroups = footerMenu.length > 0
-    ? [{ id: 'cms-footer', heading: t('footer.navigation'), items: footerMenu }]
-    : fallbackGroups;
+  const menuGroups = fallbackGroups
+    .map((fallback) => {
+      const configured = footerMenus.find((group) => group.id === fallback.id);
+      if (!configured?.assigned) return fallback;
+      return {
+        id: fallback.id,
+        heading: configured.heading || fallback.heading,
+        items: configured.items,
+      };
+    })
+    .filter((group) => group.items.length > 0);
   const logo = settings?.identity.logoUrl ?? '/images/logo-icon.png';
   const logoAlt = settings?.identity.logoAlt || '';
   const email = settings?.identity.contactEmail;

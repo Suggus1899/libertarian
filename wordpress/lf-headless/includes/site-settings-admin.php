@@ -428,8 +428,14 @@ add_action(
 function lf_site_settings_admin_menu_warnings(): array {
 	$warnings  = array();
 	$locations = get_nav_menu_locations();
+	$menu_areas = array(
+		'primary'        => array( 'Principal', 'Primary' ),
+		'footer'         => array( 'Pie · navegación', 'Footer · navigation' ),
+		'footer_explore' => array( 'Pie · explorar', 'Footer · explore' ),
+		'footer_legal'   => array( 'Pie · legal', 'Footer · legal' ),
+	);
 	foreach ( array( 'es', 'en' ) as $locale ) {
-		foreach ( array( 'primary', 'footer' ) as $area ) {
+		foreach ( $menu_areas as $area => $area_labels ) {
 			$location = 'lf_' . $area . '_' . $locale;
 			$menu_id  = absint( $locations[ $location ] ?? 0 );
 			if ( ! $menu_id ) {
@@ -443,7 +449,7 @@ function lf_site_settings_admin_menu_warnings(): array {
 				if ( ! lf_site_settings_menu_href( $item, $locale ) ) {
 					$warnings[] = array(
 						'locale' => strtoupper( $locale ),
-						'area'   => $area,
+						'area'   => lf_admin_text( $area_labels[0], $area_labels[1] ),
 						'label'  => sanitize_text_field( (string) $item->title ),
 					);
 				}
