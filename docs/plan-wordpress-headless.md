@@ -156,10 +156,12 @@ Los menús del pie se administran ahora por separado para **Navegación**, **Exp
 
 ## Fase 6 · Nuevas páginas y ciclo bilingüe
 
-- [ ] Conservar las rutas existentes y añadir resolución de páginas por ruta localizada, incluidas páginas hijas. Coordinar [routing](../i18n/routing.ts), [proxy](../proxy.ts), menú y selector de idioma. Reservar rutas de sistema y detectar colisiones antes de publicar.
-- [ ] Gestionar desde WP Admin cambios de slug, historial de direcciones y redirecciones permanentes sin bucles. Resolver enlaces por ID y relación Polylang. Mostrar 404 real para páginas inexistentes y ocultar la opción de idioma sin traducción publicada.
-- [ ] Vincular páginas, entradas, términos, colecciones, menús, formularios y ajustes por idioma. Añadir indicador de traducción pendiente o desactualizada. Permitir duplicar estructura y traducir manualmente. Conservar ediciones humanas.
-- [ ] Extender la traducción asistida existente solo a campos autorizados. Preservar bloques, enlaces, archivos, identificadores y variables. Proponer revisión en borrador por defecto, con publicación automática configurable. Mantener operativa la edición manual si falla MyMemory. Excluir información privada.
+- [x] Conservar las rutas existentes y añadir resolución de páginas por ruta localizada, incluidas páginas hijas. Coordinar [routing](../i18n/routing.ts), [proxy](../proxy.ts), menú y selector de idioma. Reservar rutas de sistema y detectar colisiones antes de publicar.
+- [x] Gestionar desde WP Admin cambios de slug, historial de direcciones y redirecciones permanentes sin bucles. Resolver enlaces por ID y relación Polylang. Mostrar 404 real para páginas inexistentes y ocultar la opción de idioma sin traducción publicada.
+- [x] Vincular páginas, entradas, términos, colecciones, menús, formularios y ajustes por idioma. Añadir indicador de traducción pendiente o desactualizada. Permitir duplicar estructura y traducir manualmente. Conservar ediciones humanas.
+- [x] Extender la traducción asistida existente solo a campos autorizados. Preservar bloques, enlaces, archivos, identificadores y variables. Proponer revisión en borrador por defecto, con publicación automática configurable. Mantener operativa la edición manual si falla MyMemory. Excluir información privada.
+
+**Verificación completada en LocalWP.** Pasan 17 comprobaciones PHP de Fase 6 (páginas padre/hija ES/EN con rutas distintas, bloqueo de colisión en ruta reservada, resolución en menús de WP, redirección automática 301 en un salto al renombrar y rechazo de ciclos, ocultación de traducción retirada/borrador y 404 real, protección de ediciones humanas y marcador de desactualizada, exclusión de `lf_contact`, fallback manual offline y preservación de tokens/bloques/variables) y 35 pruebas Node (`tests/wp-dynamic-pages.test.ts` incluido), además de TypeScript, ESLint, `php -l`, `pnpm build` y verificación de la pantalla `Redirecciones` en WP Admin.
 
 **Salida.** Publicar una página hija ES/EN con slugs diferentes sin añadir archivos al frontend. Renombrarla, cambiar de idioma, verificar la URL anterior y retirar una traducción. **Reversión.** Restaurar rutas y relaciones exportadas, desactivar la automatización y mantener borradores.
 

@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --import tsx --test tests/wp-pages.test.ts tests/wp-site-settings.test.ts tests/wp-page-content.test.ts tests/wp-page-editor-repeater.test.ts tests/wp-donation-method.test.ts tests/wp-collections.test.ts tests/wp-forms.test.ts",
+    "test": "node --import tsx --test tests/wp-pages.test.ts tests/wp-site-settings.test.ts tests/wp-page-content.test.ts tests/wp-page-editor-repeater.test.ts tests/wp-donation-method.test.ts tests/wp-collections.test.ts tests/wp-forms.test.ts tests/wp-dynamic-pages.test.ts",
     "migrate:wp": "tsx scripts/migrate-to-wp.ts"
   },
   "dependencies": {

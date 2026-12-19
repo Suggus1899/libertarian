@@ -42,6 +42,7 @@ require_once LF_HEADLESS_PATH . 'includes/rest-api.php';
 require_once LF_HEADLESS_PATH . 'includes/site-settings.php';
 require_once LF_HEADLESS_PATH . 'includes/site-settings-admin.php';
 require_once LF_HEADLESS_PATH . 'includes/forms.php';
+require_once LF_HEADLESS_PATH . 'includes/i18n-pages.php';
 require_once LF_HEADLESS_PATH . 'includes/translator.php';
 require_once LF_HEADLESS_PATH . 'includes/webhook.php';
 
@@ -54,8 +55,9 @@ function lf_get_setting( string $key, string $default = '' ): string {
 		'frontend_url'      => 'LF_FRONTEND_URL',
 		'revalidate_secret' => 'LF_REVALIDATE_SECRET',
 		'preview_secret'    => 'LF_PREVIEW_SECRET',
-		'mymemory_key'      => 'LF_MYMEMORY_KEY',
-		'auto_translate'    => 'LF_AUTO_TRANSLATE',
+		'mymemory_key'               => 'LF_MYMEMORY_KEY',
+		'auto_translate'             => 'LF_AUTO_TRANSLATE',
+		'auto_publish_translations'  => 'LF_AUTO_PUBLISH_TRANSLATIONS',
 	);
 
 	if ( isset( $const_map[ $key ] ) && defined( $const_map[ $key ] ) ) {
@@ -152,6 +154,13 @@ add_action(
 				return $val ? '1' : '0';
 			}
 		);
+		register_setting(
+			'lf_headless_group',
+			'lf_headless_auto_publish_translations',
+			function ( $val ) {
+				return $val ? '1' : '0';
+			}
+		);
 	}
 );
 
@@ -211,7 +220,12 @@ function lf_render_settings_page() {
 					<td>
 						<label>
 							<input name="lf_headless_auto_translate" type="checkbox" value="1" <?php checked( lf_get_setting( 'auto_translate', '1' ), '1' ); ?> />
-							<?php echo esc_html( lf_admin_text( 'Traducir entradas automáticamente al publicar cuando falte su equivalente en Polylang.', 'Automatically translate posts on publish when the Polylang counterpart is missing.' ) ); ?>
+							<?php echo esc_html( lf_admin_text( 'Traducir automáticamente al publicar cuando falte su equivalente en Polylang.', 'Automatically translate on publish when the Polylang counterpart is missing.' ) ); ?>
+						</label>
+						<br />
+						<label style="display:inline-block;margin-top:6px;">
+							<input name="lf_headless_auto_publish_translations" type="checkbox" value="1" <?php checked( lf_get_setting( 'auto_publish_translations', '0' ), '1' ); ?> />
+							<?php echo esc_html( lf_admin_text( 'Publicar automáticamente la traducción generada (por defecto se crea como borrador para revisión).', 'Automatically publish generated translations (created as draft for review by default).' ) ); ?>
 						</label>
 					</td>
 				</tr>

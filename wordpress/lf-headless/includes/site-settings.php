@@ -278,8 +278,11 @@ function lf_site_settings_menu_href( WP_Post $item, string $locale ): ?array {
 		if ( 'page' === $target_post->post_type ) {
 			$page_key = (string) get_post_meta( $target_post->ID, 'lf_page_key', true );
 			$route    = lf_site_settings_page_route( $page_key, $locale );
-			if ( null === $route ) {
-				$route = lf_site_settings_canonical_path( '/' . trim( get_page_uri( $target_post ), '/' ) );
+			if ( null === $route && '' === $page_key ) {
+				$dyn_uri = function_exists( 'lf_i18n_page_uri_path' )
+					? lf_i18n_page_uri_path( $target_post )
+					: trim( (string) get_page_uri( $target_post ), '/' );
+				$route   = '' !== $dyn_uri ? '/' . $dyn_uri : '/';
 			}
 			return null === $route ? null : array( 'href' => $route, 'external' => false );
 		}

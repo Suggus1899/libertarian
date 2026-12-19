@@ -1,4 +1,4 @@
-import { notFound } from 'next/navigation';
+import { notFound, permanentRedirect } from 'next/navigation';
 import { draftMode } from 'next/headers';
 import { after } from 'next/server';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
@@ -12,6 +12,7 @@ import { ReadingProgress } from '@/components/ReadingProgress';
 import { addHeadingIds } from '@/lib/heading-ids';
 import { getEssayBySlug, getEssays } from '@/lib/essays';
 import { incrementEssayViews } from '@/lib/wordpress';
+import { resolveDynamicWpPage } from '@/lib/wp-dynamic-pages';
 import { buildCanonical } from '@/lib/seo';
 
 type Props = {
@@ -81,6 +82,14 @@ export default async function EssayDetailPage({ params }: Props) {
   const essay = await getEssayBySlug(locale, slug, { preview: isPreview });
 
   if (!essay) {
+    const redirectCheck = await resolveDynamicWpPage(
+      locale,
+      [locale === 'en' ? 'essays' : 'ensayos', slug],
+      { preview: isPreview },
+    );
+    if (redirectCheck.kind === 'redirect') {
+      permanentRedirect(redirectCheck.to);
+    }
     notFound();
   }
 
@@ -117,8 +126,12 @@ export default async function EssayDetailPage({ params }: Props) {
     ...(essay.featuredImage && { image: [essay.featuredImage] }),
   };
 
+  const safeLocale = locale === 'en' ? 'en' : 'es';
+  const availableLocales = essay.translationSlug ? 'es,en' : safeLocale;
+
   return (
     <>
+      <meta name="lf-available-locales" content={availableLocales} />
       <ReadingProgress />
       <script
         type="application/ld+json"

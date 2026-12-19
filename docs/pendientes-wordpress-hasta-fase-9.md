@@ -8,13 +8,13 @@ Este documento desarrolla las casillas abiertas del [plan principal](plan-wordpr
 
 ## Resumen de pendientes
 
-Hay **cuatro fases abiertas y 19 tareas principales** dentro de este alcance. Las fases 0, 1, 2, 3, 4 y 5 figuran cerradas. Sus entregas se vuelven a probar cuando un cambio pueda afectarlas.
+Hay **tres fases abiertas y 15 tareas principales** dentro de este alcance. Las fases 0, 1, 2, 3, 4, 5 y 6 figuran cerradas. Sus entregas se vuelven a probar cuando un cambio pueda afectarlas.
 
 | Orden | Fase | Tareas | Resultado que permite avanzar |
 |---|---|---:|---|
 | 1 | [3 · Edición visual](#fase-3) | Cerrada | Las once páginas se editan visualmente, validan bloques y restauran revisiones. |
 | 2 | [5 · Formularios](#fase-5) | Cerrada | Cada confirmación corresponde a un registro guardado y los reintentos no lo duplican. |
-| 3 | [6 · Páginas e idiomas](#fase-6) | 4 | Una página nueva y su traducción se crean, renombran y retiran desde WP Admin. |
+| 3 | [6 · Páginas e idiomas](#fase-6) | Cerrada | Una página nueva y su traducción se crean, renombran y retiran desde WP Admin. |
 | 4 | [7 · Vista previa, caché y SEO](#fase-7) | 4 | Los borradores son privados y los cambios llegan a todas las vistas afectadas. |
 | 5 | [8 · Migración local](#fase-8) | 6 | WordPress es la única fuente editorial y se ha probado la restauración. |
 | 6 | [9 · Pruebas integrales](#fase-9) | 5 | Cada campo y recorrido crítico tiene evidencia reproducible en ES y EN. |
@@ -80,14 +80,14 @@ Hay **cuatro fases abiertas y 19 tareas principales** dentro de este alcance. La
 <a id="fase-6"></a>
 ## Fase 6 · Páginas dinámicas y traducciones
 
-**Estado de partida.** Las rutas habituales se declaran en Next.js. Polylang vincula traducciones y el asistente actual se centra en entradas nativas. Deben quedar cerradas la edición visual y la configuración de formularios antes de extender la creación y traducción de páginas.
+**Estado actual.** Fase 6 verificada y cerrada. WordPress y Next.js resuelven páginas jerárquicas bilingües sin añadir archivos, con redirecciones 301 en un solo salto, enlaces por ID y protección de traducciones humanas.
 
-**Dónde revisar** · [Rutas](../i18n/routing.ts) · [Proxy](../proxy.ts) · [Selector de idioma](../components/LocaleSwitcher.tsx) · [Navegación](../components/Navigation.tsx) · [Traductor](../wordpress/lf-headless/includes/translator.php)
+**Dónde revisar** · [Páginas dinámicas y redirecciones WP](../wordpress/lf-headless/includes/i18n-pages.php) · [Traductor](../wordpress/lf-headless/includes/translator.php) · [Resolvedor Next](../lib/wp-dynamic-pages.ts) · [Ruta catch-all](../app/%5Blocale%5D/%5B...slug%5D/page.tsx) · [Selector de idioma](../components/LocaleSwitcher.tsx)
 
-- [ ] **6.1 · Resolver páginas nuevas.** Leer por ruta localizada, incluyendo jerarquía padre e hija. Respetar las rutas actuales, las rutas del sistema y las de detalle de ensayos. Detectar conflictos antes de publicar. Comprobar que una página nueva puede aparecer en el menú y el pie sin añadir un archivo de Next.js.
-- [ ] **6.2 · Conservar enlaces.** Resolver enlaces internos por ID y traducción. Guardar el historial de direcciones y gestionar redirecciones permanentes desde WP Admin. Evitar bucles y cadenas. Devolver HTTP 404 para una página inexistente y ocultar el idioma que carezca de traducción publicada.
-- [ ] **6.3 · Completar el ciclo bilingüe.** Vincular páginas, entradas, términos, colecciones, menús, formularios y ajustes. Identificar traducciones pendientes o desactualizadas. Poder duplicar la estructura, editar a mano y actualizar el original sin sobrescribir una traducción humana.
-- [ ] **6.4 · Limitar la traducción asistida.** Traducir solo campos autorizados. Conservar bloques, variables, archivos, enlaces e identificadores. Excluir registros privados. Crear borradores para revisión por defecto y ofrecer publicación automática configurable. Mantener la traducción manual cuando MyMemory falle.
+- [x] **6.1 · Resolver páginas nuevas.** `app/[locale]/[...slug]/page.tsx` y `GET /wp-json/lf/v1/resolve-page` resuelven jerarquía padre/hija en ES y EN sin interferir con rutas fijas ni ensayos, validan colisiones antes de publicar y admiten selección directa desde menús de WP Admin (`lf_site_settings_get_menu`).
+- [x] **6.2 · Conservar enlaces.** Resuelve enlaces internos por ID y traducción Polylang (`lf_resolve_internal_url` / `[lf-link]`), guarda historial de direcciones (`_lf_slug_history`) con redirecciones 301 sin bucles ni cadenas administrables en WP Admin (`Redirecciones`), devuelve 404 real y oculta idiomas sin traducción publicada en `LocaleSwitcher`.
+- [x] **6.3 · Completar el ciclo bilingüe.** Extiende la vinculación e indicador `ES ↔ EN` y estado desactualizado a `post`, `page`, `lf_service`, `lf_team` y `lf_resource`; permite duplicar estructura para edición manual sin conexión y protege frente a sobrescritura automática toda traducción editada por una persona (`_lf_human_translated`).
+- [x] **6.4 · Limitar la traducción asistida.** Protege bloques Gutenberg, HTML, URLs, enlaces cortos `[lf-link]` y variables `{var}` / `%s`, excluye los CPT privados (`lf_contact`, `lf_subscriber`), genera borradores por defecto salvo activación explícita en ajustes y conserva la edición manual cuando MyMemory no responde.
 
 **Salida.** Crear una página hija en español y su equivalente en inglés con rutas distintas. Añadirla al menú, cambiar de idioma, renombrarla y comprobar que la dirección antigua lleva a la nueva en un solo salto. Retirar la traducción inglesa y comprobar el selector, el menú y la respuesta HTTP. Repetir una edición con el traductor desconectado.
 

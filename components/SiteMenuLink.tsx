@@ -1,7 +1,18 @@
 'use client';
 
 import { ReactNode } from 'react';
-import { Link } from '@/i18n/routing';
+import NextLink from 'next/link';
+import { useLocale } from 'next-intl';
+import { Link, routing } from '@/i18n/routing';
+
+const KNOWN_ROUTES = new Set<string>(Object.keys(routing.pathnames));
+
+function isKnownStaticRoute(href: string): boolean {
+  if (href.startsWith('#')) return true;
+  const basePath = href.split(/[?#]/)[0] || '/';
+  if (KNOWN_ROUTES.has(basePath)) return true;
+  return basePath.startsWith('/ensayos/') || basePath.startsWith('/essays/');
+}
 
 export function SiteMenuLink({
   href,
@@ -20,6 +31,8 @@ export function SiteMenuLink({
   onClick?: () => void;
   children: ReactNode;
 }) {
+  const locale = useLocale();
+
   if (external || href.startsWith('mailto:') || href.startsWith('tel:')) {
     return (
       <a
@@ -32,6 +45,23 @@ export function SiteMenuLink({
       >
         {children}
       </a>
+    );
+  }
+
+  if (!isKnownStaticRoute(href)) {
+    const cleanPath = href.startsWith('/') ? href : `/${href}`;
+    const prefixed = cleanPath.startsWith(`/${locale}/`) || cleanPath === `/${locale}`
+      ? cleanPath
+      : `/${locale}${cleanPath}`;
+    return (
+      <NextLink
+        href={prefixed}
+        aria-label={ariaLabel || undefined}
+        className={className}
+        onClick={onClick}
+      >
+        {children}
+      </NextLink>
     );
   }
 
