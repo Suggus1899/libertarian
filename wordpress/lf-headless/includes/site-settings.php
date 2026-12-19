@@ -358,7 +358,7 @@ function lf_site_settings_build_menu_items( array $items, int $parent_id, string
 			continue;
 		}
 		$link = lf_site_settings_menu_href( $item, $locale );
-		$label = sanitize_text_field( (string) $item->title );
+		$label = html_entity_decode( sanitize_text_field( (string) $item->title ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 		if ( ! $link || '' === $label ) {
 			continue;
 		}

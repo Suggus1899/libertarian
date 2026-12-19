@@ -100,7 +100,7 @@ try {
 		$menu_id,
 		0,
 		array(
-			'menu-item-title'  => 'English section',
+			'menu-item-title'  => 'English & section',
 			'menu-item-url'    => '/about',
 			'menu-item-status' => 'publish',
 			'menu-item-type'   => 'custom',
@@ -140,6 +140,7 @@ try {
 
 	$menu_tree = lf_site_settings_get_menu( 'lf_primary_en', 'en' );
 	$check( 1 === count( $menu_tree ), 'The English menu must return its published root item.' );
+	$check( 'English & section' === ( $menu_tree[0]['label'] ?? '' ), 'The public menu contract must return labels as plain text for React rendering.' );
 	$check( isset( $menu_tree[0]['children'][0] ), 'The English menu must preserve its nested item.' );
 	$check( '/nosotros#mission' === ( $menu_tree[0]['children'][0]['href'] ?? '' ), 'Internal menu links and anchors must map to the localized frontend route.' );
 	$check( 'Explore our mission' === ( $menu_tree[0]['ariaLabel'] ?? '' ), 'The public menu model must preserve an editor-provided accessible label.' );
@@ -198,7 +199,7 @@ try {
 	$check( array( 'navigation', 'explore', 'legal' ) === array_column( $footer_menus, 'id' ), 'The public footer contract must preserve the three visual menu groups.' );
 	$check( true === ( $footer_menus[0]['assigned'] ?? false ) && true === ( $footer_menus[1]['assigned'] ?? false ), 'Each assigned WordPress footer menu must be marked as managed.' );
 	$check( 'Navigation' === ( $footer_menus[0]['heading'] ?? '' ) && 'Explore' === ( $footer_menus[1]['heading'] ?? '' ), 'Footer headings must use their localized WordPress text fields.' );
-	$check( 'English section' === ( $footer_menus[0]['items'][0]['label'] ?? '' ), 'The primary footer group must return its assigned menu tree.' );
+	$check( 'English & section' === ( $footer_menus[0]['items'][0]['label'] ?? '' ), 'The primary footer group must return its assigned menu tree as plain text.' );
 	$check( is_string( $public_data['identity']['iconUrl'] ?? null ) && '' !== $public_data['identity']['iconUrl'], 'A WordPress media icon must be exposed to the public frontend contract.' );
 	$check( 'image/png' === ( $public_data['identity']['iconMime'] ?? '' ), 'The public frontend contract must preserve the uploaded icon MIME type.' );
 
